@@ -164,7 +164,7 @@ export class Scene {
       source: this.textures.firePea.source,
       frame: new Rectangle(i % firePea.columns * firePea.width, Math.floor(i / firePea.columns) * firePea.height, firePea.width, firePea.height),
     }));
-    await this.plantMotion.prepare([...new Set([...game.seeds, ...(game.imitaterTarget?[game.imitaterTarget]:[]), ...game.plants.map(p => p.kind)])].filter(hasPlantMotion), progress, texture => this.app.renderer.prepare.upload(texture));
+    await this.plantMotion.prepare([...new Set([...game.seeds, ...(game.imitaterTarget?[game.imitaterTarget]:[]), ...game.plants.map(p => p.kind), ...game.supportPlants])].filter(hasPlantMotion), progress, texture => this.app.renderer.prepare.upload(texture));
     if(game.boss&&!this.bossArt){const bossArt=new BossArt();await bossArt.load(progress);bossArt.setViewport(this.viewport);bossArt.root.zIndex=590;this.world.addChild(bossArt.root);this.bossArt=bossArt;}
     const base = `${import.meta.env.BASE_URL}assets/runtime/`;
     this.animationData ??= fetch(base + 'effects.json').then(response => response.json());

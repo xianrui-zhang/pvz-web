@@ -1,6 +1,6 @@
 import { campaignConfig, daveSeeds, type CampaignRules } from './campaign';
 import { createBoss, stepBoss, damageBoss, bossVulnerable, type Boss } from './boss';
-import { BOARD, UPGRADES, isUpgrade, type BasePlantKind, cellX, survivalConfig, isPool, isNight, MUSHROOMS, LEVELS, PLANTS, type SurvivalMode, type SurvivalScene, type LevelId, type PlantKind, type ZombieKind } from './config';
+import { BOARD, UPGRADES, isUpgrade, type BasePlantKind, cellX, survivalConfig, isPool, isNight, MUSHROOMS, LEVELS, PLANTS, type SurvivalMode, type SurvivalScene, type LevelId, type LevelConfig, type PlantKind, type ZombieKind } from './config';
 import { generateSurvivalWaves, isSurvivalFlagWave, survivalRoster } from './survival';
 import { generateWaves, isFlagWave } from './waves';
 import { RowPicker } from './row-picker';
@@ -102,11 +102,16 @@ export class Game {
   boss: Boss | null = null;
   survivalStage = 0;
   survivalEnemies: ZombieKind[] = [];
+  // Neutral combat modifiers (used by education mode; defaults leave standard play unchanged).
+  attackBuffIn = 0;
+  attackLockIn = 0;
+  zombieSpeedMul = 1;
+  plantPowerMul = 1;
 
-  constructor(readonly level: LevelId, seed: number, readonly scenario: 'adventure' | SurvivalMode = 'adventure', readonly survivalScene: SurvivalScene = 'day', readonly campaign: CampaignRules | null = null) {
+  constructor(readonly level: LevelId, seed: number, readonly scenario: 'adventure' | SurvivalMode = 'adventure', readonly survivalScene: SurvivalScene = 'day', readonly campaign: CampaignRules | null = null, configOverride?: LevelConfig) {
     if (scenario === 'adventure' && level === 40) this.stormIn = 400;
     if (scenario === 'adventure' && level === 50) this.boss = createBoss();
-    this.config = scenario !== 'adventure' ? survivalConfig(survivalScene, scenario) : campaign ? campaignConfig(level,campaign) : LEVELS[level];
+    this.config = configOverride ?? (scenario !== 'adventure' ? survivalConfig(survivalScene, scenario) : campaign ? campaignConfig(level,campaign) : LEVELS[level]);
     this.needsSeedChoice = scenario !== 'adventure' || this.config.mode === 'lawn' && (level > 7 || this.repeatAdventure);
     this.seeds = this.needsSeedChoice ? [] : [...this.config.seeds];
     this.sun = this.config.initialSun;
@@ -175,7 +180,38 @@ export class Game {
     return this.randomState / 0x100000000;
   }
 
+  /** Walking speed scaled by the mode's neutral zombie speed modifier (1 by default). */
+  private moveSpeed(zombie: Zombie) { return walkingSpeed(zombie) * this.zombieSpeedMul; }
+
+  /** Place a free plant on the row under the most pressure (used by education combo rewards). */
+  summonPlant(kind: PlantKind): boolean {
+    if (this.phase !== 'playing') return false;
+    const rows = this.config.rows;
+    let best = rows[0], bestCount = -1;
+    for (const row of rows) {
+      const count = this.zombies.filter(z => !z.hypnotized && z.health > 0 && z.row === row).length;
+      if (count > bestCount) { best = row; bestCount = count; }
+    }
+    const row = bestCount <= 0 ? rows[Math.floor(this.random() * rows.length)] : best;
+    if (this.waterRow(row)) return false;
+    const occupied = (column: number) => this.plants.some(p => p.column === column && p.row === row)
+      || this.craters.some(c => c.column === column && c.row === row)
+      || this.graves.some(g => g.column === column && g.row === row)
+      || this.vases.some(v => v.column === column && v.row === row);
+    for (let column = 0; column < (this.boss ? 8 : BOARD.columns); column++) {
+      if (occupied(column)) continue;
+      this.plants.push({ id: ++this.id, kind, column, row, health: PLANTS[kind].health,
+        actionIn: Math.floor(this.random() * 151), born: this.ticks, shotAt: -100 });
+      this.planted++;
+      this.events.push({ kind: 'plant', x: cellX(column), y: this.rowY(row) });
+      return true;
+    }
+    return false;
+  }
+
   get hasConveyor() { return this.config.mode === 'bowling' || this.config.mode === 'conveyor'; }
+  /** Extra plant kinds the mode can summon at runtime; renderers preload their motion. */
+  get supportPlants(): readonly PlantKind[] { return this.config.supportSeeds ?? []; }
 
   get isSurvival() { return this.scenario !== 'adventure'; }
   get survivalGoal() { return this.scenario === 'survival-normal' ? 5 : this.scenario === 'survival-hard' ? 10 : null; }
@@ -459,6 +495,8 @@ export class Game {
   step() {
     if (this.phase !== 'playing' || this.tutorial==='shovel') return;
     this.ticks++;
+    if (this.attackBuffIn > 0) this.attackBuffIn--;
+    if (this.attackLockIn > 0) this.attackLockIn--;
     if (this.campaign?.tutorial && !this.tutorialFinished && this.level>=3 && this.level<=7 && this.level!==5 && this.wave>=5 && this.cooldown('sunflower')===0 && this.sun>=50 && this.plants.filter(p=>p.kind==='sunflower').length<3) this.tutorial='more-sun';
     if (this.level === 40 && this.scenario === 'adventure') {
       this.stormIn--;
@@ -656,7 +694,7 @@ export class Game {
       if (headless(zombie)) {
         zombie.vaultIn = 0; zombie.hasPole = false;
         zombie.eating = false;
-        zombie.x += (zombie.hypnotized || zombie.backwards ? 1 : -1) * walkingSpeed(zombie) * speedFactor;
+        zombie.x += (zombie.hypnotized || zombie.backwards ? 1 : -1) * this.moveSpeed(zombie) * speedFactor;
         if (this.random() < .2) zombie.health--;
         if (zombie.hypnotized || zombie.backwards ? zombie.x > 900 : zombie.x < 35) zombie.health = 0;
         continue;
@@ -721,7 +759,7 @@ export class Game {
           zombie.biteIn = zombie.chillIn > 0 ? 8 : 4;
         }
       } else {
-        if(this.dancerMoving(zombie)) zombie.x += (zombie.hypnotized || zombie.backwards ? 1 : -1) * walkingSpeed(zombie) * speedFactor;
+        if(this.dancerMoving(zombie)) zombie.x += (zombie.hypnotized || zombie.backwards ? 1 : -1) * this.moveSpeed(zombie) * speedFactor;
         zombie.biteIn = 4;
       }
     }
@@ -1138,7 +1176,7 @@ export class Game {
     const target = () => this.zombies.filter(z => !z.hypnotized && !this.flying(z) && !z.flight && !z.landingIn && z.health>0 && !headless(z) && z.row===plant.row && z.riseIn===0 && z.vaultIn===0 && Math.abs(z.x-cellX(plant.column))<100).sort((a,b)=>Math.abs(a.x-cellX(plant.column))-Math.abs(b.x-cellX(plant.column)))[0];
     if (!plant.squash) { const z=target(); if(z) plant.squash={remaining:185,x:z.x,target:z.id}; return; }
     plant.squash.remaining--;
-    if (plant.squash.remaining===60) { const z=this.zombies.find(z=>z.id===plant.squash!.target); if(z) plant.squash.x=z.x-30*walkingSpeed(z); }
+    if (plant.squash.remaining===60) { const z=this.zombies.find(z=>z.id===plant.squash!.target); if(z) plant.squash.x=z.x-30*this.moveSpeed(z); }
     if (plant.squash.remaining===0) {
       for (const z of this.zombies) if(!z.hypnotized&&!this.flying(z)&&!z.flight&&!z.landingIn&&z.row===plant.row&&Math.abs(z.x-plant.squash.x)<65&&z.vaultIn===0) this.damageZombie(z,1800,true);
       plant.health=0; this.events.push({kind:'hit',x:plant.squash.x,y:this.rowY(plant.row, cellX(plant.column))});
@@ -1176,6 +1214,8 @@ export class Game {
   }
 
   private damageZombie(zombie: Zombie, damage: number, bypassShield = false) {
+    // Education-mode modifiers: plant power multiplier and the answer-boost (x1.3), never altering instakills.
+    if (damage > 0 && damage < 1800) damage = Math.round(damage * this.plantPowerMul * (this.attackBuffIn > 0 ? 1.3 : 1));
     if (!bypassShield && zombie.shield > 0) {
       const absorbed = Math.min(zombie.shield, damage);
       zombie.shield -= absorbed; damage -= absorbed;
@@ -1188,6 +1228,7 @@ export class Game {
   }
 
   private firePea(plant: Plant, force = false) {
+    if (this.attackLockIn > 0) return;
     const x = cellX(plant.column);
     const range = plant.kind === 'puffshroom' || plant.kind === 'seashroom' ? 250 : plant.kind === 'fumeshroom' ? 360 : 825 - x;
     if (plant.kind === 'cactus') plant.tall = this.zombies.some(z => !z.hypnotized && z.flying && z.health > 0 && z.row === plant.row && z.x > x - 10 && z.x < 825);
@@ -1205,6 +1246,7 @@ export class Game {
   }
 
   private updateChomper(plant: Plant) {
+    if (this.attackLockIn > 0) return;
     const state = plant.chomp!;
     const target = () => this.zombies.filter(z => !z.hypnotized && !this.flying(z) && !z.flight && !z.landingIn && !z.underground && (!z.bungee||z.bungee.phase==='wait') && z.health > 0 && z.riseIn === 0 && z.row === plant.row
       && z.x - cellX(plant.column) >= -10 && z.x - cellX(plant.column) <= 100).sort((a, b) => a.x - b.x)[0];
@@ -1263,7 +1305,7 @@ export class Game {
       z.eating=false;
       if(!state.thrown&&z.health<1500&&z.x>400){state.phase='throw';state.remaining=138;}
       else if(food()){state.phase='smash';state.remaining=134;}
-      else z.x-=walkingSpeed(z)*speedFactor;
+      else z.x-=this.moveSpeed(z)*speedFactor;
       return;
     }
     const before=state.remaining;state.remaining=Math.max(0,state.remaining-speedFactor);
@@ -1284,12 +1326,14 @@ export class Game {
   }
 
   private fireRear(plant: Plant) {
+    if (this.attackLockIn > 0) return;
     const x=cellX(plant.column);
     if(!this.zombies.some(z=>!z.hypnotized&&!this.flying(z)&&!this.submerged(z)&&z.health>0&&z.row===plant.row&&z.x<x))return;
     this.peas.push({id:++this.id,row:plant.row,x:x-25,vx:-3.33,ice:false,puff:false,age:0,originY:this.rowY(plant.row,x)-43});plant.shotAt=this.ticks;
     this.events.push({kind:'shoot',x,y:this.rowY(plant.row,x)-43});
   }
   private fireStars(plant: Plant) {
+    if (this.attackLockIn > 0) return;
     if(!this.zombies.some(z=>!z.hypnotized&&!this.flying(z)&&!this.submerged(z)&&z.health>0&&z.x<825))return;
     for(const [vx,vy] of [[-3.33,0],[0,-3.33],[0,3.33],[2.35,-2.35],[2.35,2.35]])this.peas.push({id:++this.id,row:plant.row,x:cellX(plant.column),y:this.rowY(plant.row,cellX(plant.column))-35,vx,vy,star:true,ice:false,puff:false,age:0});
     plant.shotAt=this.ticks;this.events.push({kind:'shoot',x:cellX(plant.column),y:this.rowY(plant.row,cellX(plant.column))});
@@ -1300,11 +1344,12 @@ export class Game {
     if(target){this.damageZombie(target,20);target.hitAt=this.ticks;pea.x=1000;}
   }
   private fireLob(plant: Plant, prepareWinter = false) {
+    if (this.attackLockIn > 0) return;
     const x=cellX(plant.column), target=this.zombies.filter(z=>!z.hypnotized&&!this.flying(z)&&!z.flight&&!z.landingIn&&!z.underground&&!z.emergingIn&&(!z.bungee||z.bungee.phase==='wait')&&z.health>0&&z.row===plant.row&&z.x>x-10&&z.x<825).sort((a,b)=>a.x-b.x)[0];
     if(!target && !(this.boss && bossVulnerable(this.boss)))return;
     if (prepareWinter) { plant.winterLaunchIn=36; plant.shotAt=this.ticks; return; }
     const kind=plant.kind==='wintermelon'?'wintermelon':plant.kind==='melonpult'?'melon':plant.kind==='cabbagepult'?'cabbage':this.random()<.25?'butter':'kernel';
-    const duration=100,endX=target ? target.x-(target.eating||target.bungee||target.giant&&target.giant.phase!=='walk'||target.catapult&&target.catapult.phase!=='walk'?0:walkingSpeed(target)*duration) : 740;
+    const duration=100,endX=target ? target.x-(target.eating||target.bungee||target.giant&&target.giant.phase!=='walk'||target.catapult&&target.catapult.phase!=='walk'?0:this.moveSpeed(target)*duration) : 740;
     this.peas.push({id:++this.id,row:plant.row,x,y:this.rowY(plant.row,x)-60,age:0,ice:false,puff:false,lob:{kind,target:target ? target.id : -1,startX:x,endX,startY:this.rowY(plant.row,x)-60,endY:this.rowY(plant.row,endX)-55,duration}});
     if (plant.kind !== 'wintermelon') plant.shotAt=this.ticks;
     this.events.push({kind:'shoot',x,y:this.rowY(plant.row,x)-60});
