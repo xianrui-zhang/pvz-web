@@ -901,7 +901,7 @@ export class Game {
     if (this.coinDrops && this.config.mode !== 'bowling') for (const z of this.zombies) if (!z.hypnotized && z.health<=0) {
       const factor = portable.zombies[z.kind]?.value ?? 1;
       const hit = Math.floor(this.random() * 30000);
-      if (hit < 1000 * factor) this.coins.push({id:++this.id,x:z.x,y:this.rowY(z.row)-60,targetY:this.rowY(z.row)-15,born:this.ticks,expiresIn:1500,value:hit<80*factor?50:10});
+      if (hit < 1000 * factor + 3000) this.coins.push({id:++this.id,x:z.x,y:this.rowY(z.row)-60,targetY:this.rowY(z.row)-15,born:this.ticks,expiresIn:1500,value:hit<80*factor?50:10});
     }
     this.kills += this.zombies.filter(zombie => !zombie.hypnotized && zombie.health <= 0).length;
     this.zombies = this.zombies.filter(zombie => zombie.health > 0 && !((zombie.hypnotized || zombie.backwards) && zombie.x > 900));
