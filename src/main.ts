@@ -37,6 +37,7 @@ import { EDU_BASE_LEVEL, eduLevelConfig } from './edu/config';
 import { askEduQuiz, closeEduQuiz, isEduQuizOpen } from './edu/quiz';
 
 const asset = (file: string) => `${import.meta.env.BASE_URL}assets/runtime/hd4/original/${file.replace(/\.png$/, ".webp")}`;
+const isWeChatBrowser = /MicroMessenger/i.test(navigator.userAgent);
 const lastLevel = LEVEL_IDS[LEVEL_IDS.length - 1];
 // Composed packets use the original empty packet and plant portrait; prices stay crisp in the DOM.
 const composedPacket = (kind: PlantKind) => isUpgrade(kind) || kind==='imitater' || ['wintermelon','gatlingpea','twinsunflower','fumeshroom','gravebuster','iceshroom','doomshroom','lilypad','squash','threepeater','plantern','tanglekelp','jalapeno','spikeweed','torchwood','tallnut','seashroom','cactus','blover','splitpea','starfruit','pumpkin','magnetshroom','cabbagepult','flowerpot','kernelpult','coffeebean','garlic','umbrella','marigold','melonpult'].includes(kind);
@@ -92,7 +93,9 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
 </section>
 <footer><span>点击选卡、种植与收集阳光</span><span><kbd>1</kbd>–<kbd>6</kbd> 选卡　<kbd>Esc</kbd> 取消 / 暂停</span></footer>
 </main>`;
-document.body.insertAdjacentHTML('beforeend', '<div class="rotate-hint" role="status" aria-live="polite"><div><b>建议横屏游玩</b><span>横屏视野更宽体验更好，竖屏也可以继续玩</span></div></div>');
+document.body.insertAdjacentHTML('beforeend', isWeChatBrowser
+  ? '<div class="rotate-hint rotate-hint-wechat" role="status" aria-live="polite"><div><b>微信内无法自动横屏</b><span>可竖屏继续玩；如需横屏请点右上角 ··· 选择「在浏览器打开」</span></div></div>'
+  : '<div class="rotate-hint" role="status" aria-live="polite"><div><b>建议横屏游玩</b><span>横屏视野更宽体验更好，竖屏也可以继续玩</span></div></div>');
 const overlay = $('#overlay'); const audio = new GameAudio();
 let achievements = new Achievements(localStorage);
 let profile = new PlayerProfile(localStorage);
@@ -219,8 +222,22 @@ function eduEscape(text: string): string {
 }
 function eduSubjectName(subject: EduSubject): string { return EDU_SUBJECT_NAMES[subject]; }
 const isTouchLayout = () => matchMedia('(pointer: coarse)').matches;
+const supportsWebGL = () => {
+  try {
+    const canvas = document.createElement('canvas');
+    return !!(canvas.getContext('webgl2') || canvas.getContext('webgl') || canvas.getContext('experimental-webgl'));
+  } catch { return false; }
+};
+function showBrowserUnsupported() {
+  panel(`<h2>${isWeChatBrowser ? '请在系统浏览器中打开' : '当前浏览器不支持游戏渲染'}</h2>
+    <p>${isWeChatBrowser ? '微信内置浏览器无法加载游戏画面。请点击右上角「···」选择「在浏览器打开」，然后继续游玩。' : '需要支持 WebGL 的现代浏览器，请使用 Chrome、Safari 或 Edge 打开本页面。'}</p>
+    <button class="wood-button large" id="compat-retry">重试</button>
+    <button class="text-button back-menu">返回主菜单</button>`, 'paper-panel wide-panel');
+  $<HTMLButtonElement>('#compat-retry').onclick = () => { closeMenuPanel(); location.reload(); };
+  document.querySelectorAll<HTMLButtonElement>('.back-menu').forEach(button => button.onclick = closeMenuPanel);
+}
 async function preferMobileLandscape() {
-  if (!isTouchLayout()) return;
+  if (!isTouchLayout() || isWeChatBrowser) return;
   try {
     if (!document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
   } catch { /* fullscreen may be denied; the rotate hint still prompts landscape */ }
@@ -834,6 +851,7 @@ window.addEventListener('pointerup', activateMusic, true);
 window.addEventListener('keydown', activateMusic, true);
 async function ensureScene() {
   sceneLoading ??= (async () => {
+    try {
     const { Scene } = await import('./rendering/scene');
     scene = new Scene(); scene.showZombieHealth = showZombieHealth; scene.displayMode = battleDisplayMode;
     await scene.init($('#canvas-host'));
@@ -889,6 +907,11 @@ async function ensureScene() {
       }
       if (screen === 'battle') { scene.render(game, ticker.deltaMS * clock.speed, clock.alpha); updateHud(); }
     });
+    } catch (error) {
+      sceneLoading = undefined;
+      if (!supportsWebGL()) showBrowserUnsupported();
+      throw error;
+    }
   })();
   await sceneLoading;
 }
