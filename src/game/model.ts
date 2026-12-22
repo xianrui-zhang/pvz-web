@@ -110,6 +110,8 @@ export class Game {
   // Two-player education duel: manual base HP, no regular waves/sun/mowers.
   duel = false;
   duelBaseHp = 0;
+  // Education games let defeated zombies drop shop coins.
+  coinDrops = false;
 
   constructor(readonly level: LevelId, seed: number, readonly scenario: 'adventure' | SurvivalMode = 'adventure', readonly survivalScene: SurvivalScene = 'day', readonly campaign: CampaignRules | null = null, configOverride?: LevelConfig) {
     if (scenario === 'adventure' && level === 40) this.stormIn = 400;
@@ -895,6 +897,11 @@ export class Game {
         this.coins.push({id:++this.id,x:z.x,y:this.rowY(z.row)-60,targetY:this.rowY(z.row)-15,born:this.ticks,expiresIn:1500,value:hit<14*factor && this.campaign.slots>6?1000:hit<250*factor?50:10});
         this.firstCoinDropped=true;
       }
+    }
+    if (this.coinDrops && this.config.mode !== 'bowling') for (const z of this.zombies) if (!z.hypnotized && z.health<=0) {
+      const factor = portable.zombies[z.kind]?.value ?? 1;
+      const hit = Math.floor(this.random() * 30000);
+      if (hit < 1000 * factor) this.coins.push({id:++this.id,x:z.x,y:this.rowY(z.row)-60,targetY:this.rowY(z.row)-15,born:this.ticks,expiresIn:1500,value:hit<80*factor?50:10});
     }
     this.kills += this.zombies.filter(zombie => !zombie.hypnotized && zombie.health <= 0).length;
     this.zombies = this.zombies.filter(zombie => zombie.health > 0 && !((zombie.hypnotized || zombie.backwards) && zombie.x > 900));

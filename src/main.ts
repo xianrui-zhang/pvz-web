@@ -82,7 +82,6 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
     <div class="garden-defenders" aria-hidden="true"><img class="defender-sunflower" src="${asset('sunflower.png')}" alt=""/><img class="defender-pea" src="${asset('peashooter.png')}" alt=""/><img class="defender-wallnut" src="${asset('wallnut.png')}" alt=""/></div>
     <nav class="menu-modes" aria-label="游戏模式">
       <button id="edu" class="mode-button mode-edu"><img src="${asset('sunflower.png')}" alt=""/><span><strong>教育模式</strong><small>答题种植物 · 学习统计</small></span></button>
-      <button id="duel" class="mode-button mode-edu mode-duel"><img src="${asset('peashooter.png')}" alt=""/><span><strong>双人对战</strong><small>同屏分区答题 · 植物方 vs 僵尸方</small></span></button>
       <button id="adventure" class="mode-button mode-adventure mode-locked" aria-label="开始冒险"><span class="mode-eyebrow">守住你的草坪</span><strong>冒险模式</strong><span class="mode-detail">种下第一道防线 <b aria-hidden="true">▶</b></span></button>
       <button id="endless" class="mode-button mode-endless" disabled aria-disabled="true"><span class="menu-trophy" aria-hidden="true"></span><span><strong>生存模式</strong><small>普通 · 困难 · 无尽挑战</small></span></button>
     </nav>
@@ -227,19 +226,19 @@ function showDialogue(start: number, complete: () => void) {
   };
   show();
 }
-function shopPanel(close: () => void) {
+function shopPanel(close: () => void, education = false) {
   dialogueAdvance=null;
-  if(profile.storeOpen&&!profile.data.storeIntroduced){showDialogue(301,()=>{profile.data.storeIntroduced=true;profile.save();shopPanel(close);});return;}
-  if(profile.data.tacoPending){showDialogue(601,()=>shopPanel(close));return;}
+  if(!education&&profile.storeOpen&&!profile.data.storeIntroduced){showDialogue(301,()=>{profile.data.storeIntroduced=true;profile.save();shopPanel(close);});return;}
+  if(!education&&profile.data.tacoPending){showDialogue(601,()=>shopPanel(close));return;}
   let page=0;
   const render=()=>{
-    panel(`<header class="shop-heading"><h2>疯狂戴夫的小商店</h2><b>金币 $${profile.data.money.toLocaleString()}</b></header><p class="shop-message">${profile.storeOpen?'欢迎光临！点击商品查看说明，再决定购买。':'完成 3–4、取得车钥匙后，商店正式营业。'}</p><div class="shop-shelves">${SHOP.slice(page*8,page*8+8).map(item=>{const sold=profile.soldOut(item.id), unlocked=profile.available(item.id);return `<button class="shop-item" data-shop="${item.id}" ${!unlocked||sold?'disabled':''}><img loading="lazy" src="${asset(item.icon+'.webp')}" alt=""/><strong>${item.id==='slots'?`${Math.min(10,7+profile.data.purchases.slots)} 格种子卡槽`:item.name}</strong><span>${sold?'已购买':!unlocked?item.level===51?'通关冒险后开放':`${LEVELS[item.level as LevelId].label} 开放`:`$${profile.price(item.id).toLocaleString()}`}</span></button>`;}).join('')}</div><div id="shop-detail" class="shop-detail">${profile.storeOpen?'种好植物、守住庭院，把赚到的金币花在需要的装备上。':'可以先在冒险中收集金币。'}</div><footer class="shop-footer"><button id="shop-page" class="wood-button">${page===0?'下一页 ▶':'◀ 上一页'}</button><button id="shop-close" class="wood-button">返回</button></footer>`, 'shop-panel');
+    panel(`<header class="shop-heading"><h2>疯狂戴夫的小商店</h2><b>金币 $${profile.data.money.toLocaleString()}</b></header><p class="shop-message">${education?'教育模式商店已开放，答题对局中获得的金币可购买道具。':profile.storeOpen?'欢迎光临！点击商品查看说明，再决定购买。':'完成 3–4、取得车钥匙后，商店正式营业。'}</p><div class="shop-shelves">${SHOP.slice(page*8,page*8+8).map(item=>{const sold=profile.soldOut(item.id), unlocked=education||profile.available(item.id);return `<button class="shop-item" data-shop="${item.id}" ${!unlocked||sold?'disabled':''}><img loading="lazy" src="${asset(item.icon+'.webp')}" alt=""/><strong>${item.id==='slots'?`${Math.min(10,7+profile.data.purchases.slots)} 格种子卡槽`:item.name}</strong><span>${sold?'已购买':!unlocked?item.level===51?'通关冒险后开放':`${LEVELS[item.level as LevelId].label} 开放`:`$${profile.price(item.id).toLocaleString()}`}</span></button>`;}).join('')}</div><div id="shop-detail" class="shop-detail">${education?'购买后会存入庭院进度；冒险模式可用，教育模式中可用的道具会自动生效。':profile.storeOpen?'种好植物、守住庭院，把赚到的金币花在需要的装备上。':'可以先在冒险中收集金币。'}</div><footer class="shop-footer"><button id="shop-page" class="wood-button">${page===0?'下一页 ▶':'◀ 上一页'}</button><button id="shop-close" class="wood-button">返回</button></footer>`, 'shop-panel');
     $('#shop-close').onclick=close;
     $('#shop-page').onclick=()=>{page=1-page;render();};
     document.querySelectorAll<HTMLButtonElement>('[data-shop]').forEach(button=>button.onclick=()=>{
       const id=button.dataset.shop as ShopItem,item=SHOP.find(item=>item.id===id)!,cost=profile.price(id);
       $('#shop-detail').innerHTML=`<h3>${item.name} · $${cost.toLocaleString()}</h3><p>${item.description}</p><button id="buy-item" class="wood-button" ${profile.data.money<cost?'disabled':''}>${profile.data.money<cost?'金币不足':'确认购买'}</button><button id="cancel-buy" class="wood-button">再看看</button>`;
-      $('#buy-item').onclick=()=>{profile.buy(id);render();}; $('#cancel-buy').onclick=render;
+      $('#buy-item').onclick=()=>{profile.buy(id, false, education);render();}; $('#cancel-buy').onclick=render;
     });
   };
   render();
@@ -329,10 +328,10 @@ function eduPanel(mode: EduSettings['mode'] = eduSettings.mode) {
       <div class="edu-row"><span class="edu-label">僵尸速度</span>${seg('zombieSpeedMul', [['0.8', '慢'], ['1', '标准'], ['1.35', '快']])}</div>
       <div class="edu-row"><span class="edu-label">植物攻击力</span>${seg('plantPowerMul', [['0.8', '弱'], ['1', '标准'], ['1.3', '强']])}</div>
     </div>
-    <div class="edu-rules" id="edu-solo-rules"><b>玩法规则 · 单人生存</b>种植前答题：答对才能种下植物（无额外奖励），答错该植物冷却 3 秒 · 大波僵尸来袭前答题：答对植物攻击提升 20 秒，答错停火 8 秒 · 正确率越高僵尸越快，答错较多会略微减速（最多上下浮动 15%）</div>
-    <div class="edu-rules" id="edu-battle-rules" hidden><b>玩法规则 · 双人对战</b>玩家1（植物方）与玩家2（僵尸方）同屏分区答题，每 7 秒同题竞速 · 先答对者获得 10 秒战场优势（己方单位强化 30%）并锁定对手 3 秒 · 答对自动召唤单位：植物方 2 连击双发射手、4 连击机枪射手；僵尸方 3 连击路障僵尸、5 连击铁桶僵尸 · 答错锁定 5 秒，未答 20 秒自动换题 · 倒计时 180 秒，基地 5 血，结束时基地有血则植物方胜</div>
+    <div class="edu-rules" id="edu-solo-rules"><b>玩法规则 · 单人生存</b>种植前答题：答对才能种下植物（无额外奖励），答错该植物冷却 3 秒 · 大波僵尸来袭前答题：答对植物攻击提升 20 秒，答错停火 8 秒 · 正确率越高僵尸越快，答错较多会略微减速（最多上下浮动 15%） · 击败僵尸有概率掉落金币，可在戴夫商店购买道具</div>
+    <div class="edu-rules" id="edu-battle-rules" hidden><b>玩法规则 · 双人对战</b>玩家1（植物方）与玩家2（僵尸方）同屏分区答题，每 7 秒同题竞速 · 先答对者获得 10 秒战场优势（己方单位强化 30%）并锁定对手 3 秒 · 答对自动召唤单位：植物方 2 连击双发射手、4 连击机枪射手；僵尸方 3 连击路障僵尸、5 连击铁桶僵尸 · 答错锁定 5 秒，未答 20 秒自动换题 · 倒计时 180 秒，基地 5 血，结束时基地有血则植物方胜 · 击败的僵尸有概率掉落金币</div>
     <p id="edu-summary" class="edu-summary">正在读取学习记录…</p>
-    <div class="edu-actions"><button id="edu-start" class="wood-button large">开始教育模式</button><button id="edu-stats" class="wood-button">学习统计</button><button id="edu-bank" class="wood-button">题库管理</button><button class="text-button back-menu">返回主菜单</button></div>`,
+    <div class="edu-actions"><button id="edu-start" class="wood-button large">开始教育模式</button><button id="edu-stats" class="wood-button">学习统计</button><button id="edu-bank" class="wood-button">题库管理</button><button id="edu-shop" class="wood-button">戴夫商店</button><button class="text-button back-menu">返回主菜单</button></div>`,
     'paper-panel wide-panel edu-panel picker-panel');
   const refresh = () => {
     document.querySelectorAll<HTMLElement>('[data-edu-seg]').forEach(group => {
@@ -368,6 +367,7 @@ function eduPanel(mode: EduSettings['mode'] = eduSettings.mode) {
   $<HTMLButtonElement>('#edu-start').onclick = () => { if (eduSettings.mode === 'battle') void startEduBattle(); else void startEduGame(); };
   $<HTMLButtonElement>('#edu-stats').onclick = () => { void eduStatsPanel(); };
   $<HTMLButtonElement>('#edu-bank').onclick = () => { eduBankPanel(); };
+  $<HTMLButtonElement>('#edu-shop').onclick = () => shopPanel(() => eduPanel(), true);
   document.querySelectorAll<HTMLButtonElement>('.edu-panel .back-menu').forEach(button => button.onclick = closeMenuPanel);
   void statStore.whenReady().then(() => {
     const summary = document.getElementById('edu-summary');
@@ -497,7 +497,11 @@ async function startEduGame() {
     questionEngine.config.answerMode = eduSettings.answerMode;
     eduSession.reset(eduSettings);
     eduGameRecorded = false;
-    game = new Game(EDU_BASE_LEVEL, Date.now(), 'adventure', 'day', null, eduLevelConfig());
+    bankCoins();
+    const campaignRules = { ...profile.rules(), run: 1, tutorial: false };
+    const upgrades = campaignRules.upgrades.filter(kind => kind === 'gatlingpea' || kind === 'twinsunflower');
+    game = new Game(EDU_BASE_LEVEL, Date.now(), 'adventure', 'day', campaignRules, eduLevelConfig(upgrades));
+    game.coinDrops = true;
     eduSession.applyBaseModifiers(game);
     game.autoCollectSun = $<HTMLInputElement>('#auto-sun').checked;
     introShown = false;
@@ -640,7 +644,9 @@ async function startEduBattle() {
     questionEngine.config.answerMode = 'choice';
     eduGameRecorded = false;
     eduBattleReported = false;
+    bankCoins();
     game = new Game(EDU_BASE_LEVEL, Date.now(), 'adventure', 'day', null, eduLevelConfig());
+    game.coinDrops = true;
     game.startDuel(BATTLE_RULES.baseHp);
     eduBattle = new EduBattle({
       subject: eduSettings.subject,
@@ -975,7 +981,6 @@ $('#adventure').onclick = () => {
 };
 $('#shop').onclick = () => shopPanel(closeMenuPanel);
 $('#edu').onclick = () => eduPanel('solo');
-$('#duel').onclick = () => eduPanel('battle');
 function survivalPicker(mode: SurvivalMode) {
   const goal = mode === 'survival-normal' ? 5 : 10;
   const waves = mode === 'survival-normal' ? 10 : 20;

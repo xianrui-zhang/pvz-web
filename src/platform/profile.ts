@@ -43,9 +43,12 @@ export class PlayerProfile {
   price(id: ShopItem) { return id === 'slots' ? [750,5000,20000,80000][this.data.purchases.slots] : SHOP.find(item=>item.id===id)!.price; }
   available(id: ShopItem) { return this.data.run > 1 || this.data.nextLevel >= SHOP.find(item=>item.id===id)!.level; }
   soldOut(id: ShopItem) { return this.data.purchases[id] >= (id==='slots'?4:1); }
-  buy(id: ShopItem, offer = false) {
+  buy(id: ShopItem, offer = false, ignoreLevel = false) {
     // The purchase boundary enforces the same rules displayed on StoreScreen.
-    if (!(offer && id==='slots') && !this.available(id) || this.soldOut(id) || this.data.money < this.price(id)) return false;
+    // Education mode may ignore adventure level gates and pay with earned coins.
+    const levelOk = ignoreLevel || this.available(id);
+    if (!(offer && id==='slots') && !levelOk) return false;
+    if (this.soldOut(id) || this.data.money < this.price(id)) return false;
     this.data.money -= this.price(id); this.data.purchases[id]+=id==='rake'?3:1; this.save(); return true;
   }
   addMoney(amount: number) { if (amount === 0) return; this.data.money += amount; this.save(); }

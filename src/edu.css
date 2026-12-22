@@ -211,8 +211,7 @@
   .teacher-row .wood-button.large{font-size:11px;height:34px;min-width:68px}
 }
 
-/* Two-player duel overlay and menu entry. */
-.mode-duel strong{color:#ffd8a8}
+/* Two-player duel overlay. */
 .page.edu-battle-mode .seed-bank,
 .page.edu-battle-mode #shovel,
 .page.edu-battle-mode .wave-hud,
@@ -243,7 +242,6 @@
 .edu-battle-message.ok{color:#c9ee93}.edu-battle-message.no{color:#ffb7a0}.edu-battle-message.info{color:#f4dfa0}
 .edu-battle-report{margin:1.2cqw 0;max-height:42cqw}
 .edu-battle-report .edu-table td,.edu-battle-report .edu-table th{font-size:1.25cqw;padding:.6cqw .8cqw}
-.mode-button.mode-duel img{filter:drop-shadow(0 .2cqw .2cqw #1b241c)}
 @media (orientation:landscape) and (max-height:600px) and (pointer:coarse){
   .page.in-battle.edu-battle-mode .game-frame #canvas-host{left:0;width:calc(100% - var(--action-rail))}
   .page.in-battle.edu-battle-mode .game-frame .edu-battle-hud{left:0;right:calc(var(--action-rail, 0px) + 6px);padding:4px 6px;gap:4px}

@@ -15,7 +15,7 @@ export function combatTextureFiles(game: Game) {
   if(plants.has('starfruit'))files.star='original/star.webp';
   if(plants.has('wintermelon') || game.peas.some(pea=>pea.lob?.kind==='wintermelon'))files.wintermelon='original/wintermelon-projectile.webp';
   if(plants.has('melonpult'))files.melon='original/melon.webp';
-  if(game.campaign||plants.has('goldmagnet')||plants.has('marigold')||game.coins.length){files.coinSilver='original/coin-silver.webp';files.coinGold='original/coin-gold.webp';files.coinDiamond='original/coin-diamond.webp';}
+  if(game.campaign||game.coinDrops||plants.has('goldmagnet')||plants.has('marigold')||game.coins.length){files.coinSilver='original/coin-silver.webp';files.coinGold='original/coin-gold.webp';files.coinDiamond='original/coin-diamond.webp';}
   if(plants.has('cabbagepult'))files.cabbage='original/cabbage.webp';
   if(plants.has('kernelpult')){files.kernel='original/kernel.webp';files.butter='original/butter.webp';}
   if(game.boss||game.waves.flat().includes('catapult'))files.basketball='original/basketball.webp';

@@ -4,6 +4,7 @@ import { Game, type Zombie } from '../src/game/model';
 import { questionEngine } from '../src/edu/questions';
 import { EDU_RULES, EduSession, DEFAULT_EDU_SETTINGS } from '../src/edu/session';
 import { EDU_BASE_LEVEL, eduLevelConfig } from '../src/edu/config';
+import { PlayerProfile } from '../src/platform/profile';
 import { EDU_UNLOCK, resolveEduUnlock } from '../src/edu/progress';
 import { combatTextureFiles, animationNames } from '../src/rendering/asset-plan';
 import runtime from '../public/assets/runtime/animations.json';
@@ -152,4 +153,40 @@ test('adventure mode unlocks at 30 correct answers, 80% accuracy and one complet
 
   const permanent = resolveEduUnlock({ total: 10, right: 5 }, 0, false, true);
   assert.equal(permanent.unlocked, true);
+});
+
+test('education config can include purchased upgrade plants', () => {
+  const config = eduLevelConfig(['gatlingpea', 'twinsunflower']);
+  assert.ok(config.seeds.includes('gatlingpea'));
+  assert.ok(config.seeds.includes('twinsunflower'));
+  assert.equal(config.initialSun, 150);
+});
+
+test('education zombies drop shop coins only when coin drops are enabled', () => {
+  const disabled = new Game(EDU_BASE_LEVEL, 7, 'adventure', 'day', null, eduLevelConfig());
+  disabled.startDuel(5);
+  for (let i = 0; i < 80; i++) disabled.summonDuelZombie('normal');
+  for (const zombie of disabled.zombies) zombie.health = 0;
+  tick(disabled, 1);
+  assert.equal(disabled.coins.length, 0);
+
+  const enabled = new Game(EDU_BASE_LEVEL, 7, 'adventure', 'day', null, eduLevelConfig());
+  enabled.coinDrops = true;
+  enabled.startDuel(5);
+  for (let i = 0; i < 300; i++) enabled.summonDuelZombie('normal');
+  for (const zombie of enabled.zombies) zombie.health = 0;
+  tick(enabled, 1);
+  assert.ok(enabled.coins.length > 0);
+  assert.ok(enabled.coins.every(coin => coin.value === 10 || coin.value === 50));
+});
+
+test('education shop purchases can ignore adventure level gates', () => {
+  const data = new Map<string, string>();
+  const storage = { getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => { data.set(key, value); } };
+  const profile = new PlayerProfile(storage);
+  profile.data.money = 500;
+  assert.equal(profile.buy('rake'), false);
+  assert.equal(profile.buy('rake', false, true), true);
+  assert.equal(profile.data.money, 300);
+  assert.equal(profile.data.purchases.rake, 3);
 });
