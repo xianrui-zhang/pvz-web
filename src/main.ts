@@ -80,7 +80,6 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
     <nav class="menu-modes" aria-label="游戏模式">
       <button id="edu" class="mode-button mode-edu"><img src="${asset('sunflower.png')}" alt=""/><span><strong>教育模式</strong><small>答题种植物 · 学习统计</small></span></button>
       <button id="adventure" class="mode-button mode-adventure" aria-label="开始冒险" disabled aria-disabled="true"><span class="mode-eyebrow">守住你的草坪</span><strong>冒险模式</strong><span class="mode-detail">种下第一道防线 <b aria-hidden="true">▶</b></span></button>
-      <button id="levels" class="mode-button mode-levels" disabled aria-disabled="true"><img src="${asset('shovel.png')}" alt=""/><span><strong>关卡选择</strong><small>白天 · 夜晚 · 泳池 · 迷雾 · 屋顶</small></span></button>
       <button id="endless" class="mode-button mode-endless" disabled aria-disabled="true"><span class="menu-trophy" aria-hidden="true"></span><span><strong>生存模式</strong><small>普通 · 困难 · 无尽挑战</small></span></button>
     </nav>
     <button id="almanac" class="almanac-menu"><img src="${asset('seed-packet.png')}" alt=""/><img class="almanac-portrait" src="${asset('peashooter.png')}" alt=""/><span>庭院图鉴<small>植物与僵尸 · 知己知彼</small></span></button>
@@ -722,7 +721,6 @@ $('#speed').onclick = () => {
 };
 $('#adventure').onclick = () => setLevel(profile.data.nextLevel);
 $('#shop').onclick = () => shopPanel(closeMenuPanel);
-$('#levels').onclick = levelPicker;
 $('#edu').onclick = eduPanel;
 function survivalPicker(mode: SurvivalMode) {
   const goal = mode === 'survival-normal' ? 5 : 10;
