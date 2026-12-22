@@ -92,7 +92,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
 </section>
 <footer><span>点击选卡、种植与收集阳光</span><span><kbd>1</kbd>–<kbd>6</kbd> 选卡　<kbd>Esc</kbd> 取消 / 暂停</span></footer>
 </main>`;
-document.body.insertAdjacentHTML('beforeend', '<div class="rotate-hint" role="alert"><div><b>请横屏游玩</b><span>旋转手机后继续答题与守护草坪</span></div></div>');
+document.body.insertAdjacentHTML('beforeend', '<div class="rotate-hint" role="status" aria-live="polite"><div><b>建议横屏游玩</b><span>横屏视野更宽体验更好，竖屏也可以继续玩</span></div></div>');
 const overlay = $('#overlay'); const audio = new GameAudio();
 let achievements = new Achievements(localStorage);
 let profile = new PlayerProfile(localStorage);
