@@ -34,6 +34,7 @@ import { questionEngine, statStore, type EduSubject } from './edu/questions';
 import { BANK_TEMPLATE } from './edu/banks';
 import { DEFAULT_EDU_SETTINGS, EduSession, type EduSettings } from './edu/session';
 import { EDU_BASE_LEVEL, eduLevelConfig } from './edu/config';
+import { EDU_UNLOCK, loadAdventureUnlocked, loadEduGamesCompleted, loadTeacherMode, markEduGameCompleted, resolveEduUnlock, saveAdventureUnlocked, saveTeacherMode, type EduUnlockState } from './edu/progress';
 import { askEduQuiz, closeEduQuiz, isEduQuizOpen } from './edu/quiz';
 
 const asset = (file: string) => `${import.meta.env.BASE_URL}assets/runtime/hd4/original/${file.replace(/\.png$/, ".webp")}`;
@@ -80,7 +81,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
     <div class="garden-defenders" aria-hidden="true"><img class="defender-sunflower" src="${asset('sunflower.png')}" alt=""/><img class="defender-pea" src="${asset('peashooter.png')}" alt=""/><img class="defender-wallnut" src="${asset('wallnut.png')}" alt=""/></div>
     <nav class="menu-modes" aria-label="游戏模式">
       <button id="edu" class="mode-button mode-edu"><img src="${asset('sunflower.png')}" alt=""/><span><strong>教育模式</strong><small>答题种植物 · 学习统计</small></span></button>
-      <button id="adventure" class="mode-button mode-adventure" aria-label="开始冒险" disabled aria-disabled="true"><span class="mode-eyebrow">守住你的草坪</span><strong>冒险模式</strong><span class="mode-detail">种下第一道防线 <b aria-hidden="true">▶</b></span></button>
+      <button id="adventure" class="mode-button mode-adventure mode-locked" aria-label="开始冒险"><span class="mode-eyebrow">守住你的草坪</span><strong>冒险模式</strong><span class="mode-detail">种下第一道防线 <b aria-hidden="true">▶</b></span></button>
       <button id="endless" class="mode-button mode-endless" disabled aria-disabled="true"><span class="menu-trophy" aria-hidden="true"></span><span><strong>生存模式</strong><small>普通 · 困难 · 无尽挑战</small></span></button>
     </nav>
     <button id="almanac" class="almanac-menu"><img src="${asset('seed-packet.png')}" alt=""/><img class="almanac-portrait" src="${asset('peashooter.png')}" alt=""/><span>庭院图鉴<small>植物与僵尸 · 知己知彼</small></span></button>
@@ -94,8 +95,18 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
 <footer><span>点击选卡、种植与收集阳光</span><span><kbd>1</kbd>–<kbd>6</kbd> 选卡　<kbd>Esc</kbd> 取消 / 暂停</span></footer>
 </main>`;
 document.body.insertAdjacentHTML('beforeend', isWeChatBrowser
-  ? '<div class="rotate-hint rotate-hint-wechat" role="status" aria-live="polite"><div><b>微信内无法自动横屏</b><span>可竖屏继续玩；如需横屏请点右上角 ··· 选择「在浏览器打开」</span></div></div>'
-  : '<div class="rotate-hint" role="status" aria-live="polite"><div><b>建议横屏游玩</b><span>横屏视野更宽体验更好，竖屏也可以继续玩</span></div></div>');
+  ? '<div class="rotate-hint rotate-hint-wechat" role="status" aria-live="polite"><div><b>微信内无法自动横屏</b><span>可竖屏继续玩；如需横屏请点右上角 ··· 选择「在浏览器打开」</span></div><button type="button" class="rotate-hint-close" aria-label="关闭横屏提示">×</button></div>'
+  : '<div class="rotate-hint" role="status" aria-live="polite"><div><b>建议横屏游玩</b><span>横屏视野更宽体验更好，竖屏也可以继续玩</span></div><button type="button" class="rotate-hint-close" aria-label="关闭横屏提示">×</button></div>');
+{
+  const hint = document.querySelector<HTMLElement>('.rotate-hint')!;
+  let hintTimer = 0;
+  const dismissHint = () => {
+    window.clearTimeout(hintTimer);
+    hint.hidden = true;
+  };
+  hint.querySelector<HTMLButtonElement>('.rotate-hint-close')!.onclick = dismissHint;
+  hintTimer = window.setTimeout(dismissHint, 60_000);
+}
 const overlay = $('#overlay'); const audio = new GameAudio();
 let achievements = new Achievements(localStorage);
 let profile = new PlayerProfile(localStorage);
@@ -119,6 +130,7 @@ let feedbackTimer: ReturnType<typeof setTimeout>;
 let eduMode = false;
 let eduStarting = false;
 let eduSettings: EduSettings = { ...DEFAULT_EDU_SETTINGS };
+let eduGameRecorded = false;
 const eduSession = new EduSession();
 const EDU_SUBJECT_NAMES: Record<EduSubject, string> = { pinyin: '拼音', english: '英语', math: '数学' };
 function clearPlacementFeedback() {
@@ -144,7 +156,8 @@ function showMenu() {
   $('.page').classList.remove('in-battle', 'endless-game');
   bankCoins(); dialogueAdvance=null; game.pause(); screen = 'menu'; clock.reset(); if (scene) void scene.release();
   $('#menu').hidden = false; $('#battle-hud').hidden = true; overlay.hidden = true;
-  $('#adventure .mode-detail').textContent = `第 ${profile.data.run} 周目 · ${LEVELS[profile.data.nextLevel].label} 继续冒险 ▶`;
+  updateAdventureEntry();
+  void statStore.whenReady().then(() => { if (screen === 'menu') updateAdventureEntry(); });
   updateMusic();
 }
 function updateMusic() {
@@ -247,6 +260,48 @@ async function preferMobileLandscape() {
   } catch { /* orientation lock needs browser support and fullscreen */ }
 }
 
+function currentAdventureUnlock(): EduUnlockState {
+  const rep = statStore.report();
+  const stored = loadAdventureUnlocked();
+  const state = resolveEduUnlock({ total: rep.total, right: rep.right }, loadEduGamesCompleted(), loadTeacherMode(), stored);
+  if (state.qualifies && !stored) saveAdventureUnlocked();
+  return state;
+}
+
+function updateAdventureEntry() {
+  const button = document.querySelector<HTMLButtonElement>('#adventure');
+  if (!button) return;
+  const state = currentAdventureUnlock();
+  const detail = button.querySelector<HTMLElement>('.mode-detail');
+  const progress = `答对 ${Math.min(state.right, EDU_UNLOCK.correctAnswers)}/${EDU_UNLOCK.correctAnswers} 题 · 正确率 ${state.accuracy}%（需≥${EDU_UNLOCK.accuracyPercent}%）`;
+  button.disabled = false;
+  button.classList.toggle('mode-locked', !state.unlocked);
+  button.setAttribute('aria-disabled', String(!state.unlocked));
+  button.setAttribute('aria-label', state.unlocked ? '开始冒险' : `冒险模式未解锁：${progress}`);
+  if (detail) {
+    detail.textContent = state.unlocked
+      ? `第 ${profile.data.run} 周目 · ${LEVELS[profile.data.nextLevel].label} 继续冒险 ▶`
+      : `未解锁 · ${progress}`;
+  }
+}
+
+function adventureUnlockPanel(state: EduUnlockState = currentAdventureUnlock()) {
+  const mark = (ok: boolean) => `<b class="edu-unlock-state ${ok ? 'edu-good' : 'edu-low'}">${ok ? '已达成' : '未达成'}</b>`;
+  panel(`<header class="picker-header"><div><h2>冒险模式未解锁</h2><small>通过教育模式答题获得通行证</small></div><button id="adventure-lock-back" class="wood-button">返回</button></header>
+    <div class="edu-unlock-panel">
+      <p class="edu-summary">完成以下学习任务即可永久解锁冒险模式，解锁后不会因后续正确率波动而收回：</p>
+      <div class="edu-unlock-list">
+        <div class="edu-unlock-item"><span>累计答对 ${EDU_UNLOCK.correctAnswers} 题</span><em>${Math.min(state.right, EDU_UNLOCK.correctAnswers)} / ${EDU_UNLOCK.correctAnswers}</em>${mark(state.correctMet)}</div>
+        <div class="edu-unlock-item"><span>总正确率不低于 ${EDU_UNLOCK.accuracyPercent}%</span><em>${state.accuracy}%</em>${mark(state.accuracyMet)}</div>
+        <div class="edu-unlock-item"><span>完成至少 ${EDU_UNLOCK.completedGames} 局教育模式</span><em>${Math.min(state.completedGames, EDU_UNLOCK.completedGames)} / ${EDU_UNLOCK.completedGames}</em>${mark(state.finishedMet)}</div>
+      </div>
+      <div class="edu-actions"><button id="adventure-go-learn" class="wood-button large">去答题</button><button class="text-button back-menu">返回菜单</button></div>
+    </div>`, 'paper-panel wide-panel edu-panel edu-unlock-panel picker-panel');
+  $<HTMLButtonElement>('#adventure-lock-back').onclick = closeMenuPanel;
+  $<HTMLButtonElement>('#adventure-go-learn').onclick = eduPanel;
+  document.querySelectorAll<HTMLButtonElement>('.edu-unlock-panel .back-menu').forEach(button => button.onclick = closeMenuPanel);
+}
+
 function eduPanel() {
   const seg = (key: keyof EduSettings, options: [string, string][]) =>
     `<div class="edu-seg" data-edu-seg="${key}">${options.map(([value, label]) => `<button type="button" data-v="${value}" aria-pressed="${String(eduSettings[key]) === value}">${label}</button>`).join('')}</div>`;
@@ -296,9 +351,11 @@ function eduPanel() {
     const summary = document.getElementById('edu-summary');
     if (!summary) return;
     const rep = statStore.report();
-    summary.textContent = rep.total
-      ? `学习记录：累计答题 ${rep.total} 题 · 正确率 ${rep.acc}% · 今日 ${rep.today.total} 题 · 连续学习 ${rep.streakDays} 天`
-      : '还没有答题记录，开始第一局教育模式吧！';
+    const unlock = currentAdventureUnlock();
+    const unlockText = unlock.unlocked
+      ? `冒险模式已解锁${unlock.teacherMode && !unlock.permanentlyUnlocked && !unlock.qualifies ? '（教师模式）' : ''}`
+      : `冒险模式解锁进度：答对 ${Math.min(unlock.right, EDU_UNLOCK.correctAnswers)}/${EDU_UNLOCK.correctAnswers} 题 · 正确率 ${unlock.accuracy}%（需≥${EDU_UNLOCK.accuracyPercent}%）· 完成对局 ${Math.min(unlock.completedGames, EDU_UNLOCK.completedGames)}/${EDU_UNLOCK.completedGames}`;
+    summary.textContent = `${rep.total ? `学习记录：累计答题 ${rep.total} 题 · 正确率 ${rep.acc}% · 今日 ${rep.today.total} 题 · 连续学习 ${rep.streakDays} 天` : '还没有答题记录，开始第一局教育模式吧！'} · ${unlockText}`;
   });
 }
 
@@ -415,6 +472,7 @@ async function startEduGame() {
     questionEngine.config.grade = eduSettings.grade;
     questionEngine.config.answerMode = eduSettings.answerMode;
     eduSession.reset(eduSettings);
+    eduGameRecorded = false;
     game = new Game(EDU_BASE_LEVEL, Date.now(), 'adventure', 'day', null, eduLevelConfig());
     eduSession.applyBaseModifiers(game);
     game.autoCollectSun = $<HTMLInputElement>('#auto-sun').checked;
@@ -465,6 +523,11 @@ async function handleEduWave() {
 }
 
 function eduReportPanel(won: boolean) {
+  if (!eduGameRecorded) {
+    eduGameRecorded = true;
+    markEduGameCompleted();
+    updateAdventureEntry();
+  }
   const rep = eduSession.report();
   const weak = statStore.report().weak.slice(0, 3);
   const stat = (value: string | number, label: string) => `<div class="edu-stat"><b>${value}</b><span>${label}</span></div>`;
@@ -736,7 +799,11 @@ $('#speed').onclick = () => {
   $('#speed').textContent = `${clock.speed}×`;
   $('#speed').setAttribute('aria-label', `游戏速度 ${clock.speed} 倍`);
 };
-$('#adventure').onclick = () => setLevel(profile.data.nextLevel);
+$('#adventure').onclick = () => {
+  const state = currentAdventureUnlock();
+  if (state.unlocked) { setLevel(profile.data.nextLevel); return; }
+  adventureUnlockPanel(state);
+};
 $('#shop').onclick = () => shopPanel(closeMenuPanel);
 $('#edu').onclick = eduPanel;
 function survivalPicker(mode: SurvivalMode) {
@@ -811,7 +878,23 @@ function confirmProgressReset(scope: ProgressReset) {
   };
 }
 function settingsPanel() {
-  panel(`<span class="kicker">庭院设置</span><h2>准备好出发</h2><div class="settings-controls"><button id="fullscreen" class="wood-button large">${fullscreenLabel()}</button><button id="zombie-health" class="wood-button large">僵尸血条：${showZombieHealth ? '开启' : '关闭'}</button><button id="sound" class="wood-button large">音效：${audio.muted ? '关闭' : '开启'}</button><button id="music" class="wood-button large">背景音乐：${music.enabled ? '开启' : '关闭'}</button><button id="battle-display" class="wood-button large" title="等比保留战场比例；铺满展开草坪，角色保持比例">${battleDisplayLabel()}</button><button id="pwa" class="wood-button large">安装与离线</button><button id="save-management" class="wood-button large">存档管理</button></div><button id="close" class="text-button">返回主菜单</button>`, 'paper-panel settings-panel');
+  const teacherMode = loadTeacherMode();
+  panel(`<span class="kicker">庭院设置</span><h2 id="settings-title">准备好出发</h2><div class="settings-controls"><button id="fullscreen" class="wood-button large">${fullscreenLabel()}</button><button id="zombie-health" class="wood-button large">僵尸血条：${showZombieHealth ? '开启' : '关闭'}</button><button id="sound" class="wood-button large">音效：${audio.muted ? '关闭' : '开启'}</button><button id="music" class="wood-button large">背景音乐：${music.enabled ? '开启' : '关闭'}</button><button id="battle-display" class="wood-button large" title="等比保留战场比例；铺满展开草坪，角色保持比例">${battleDisplayLabel()}</button><button id="pwa" class="wood-button large">安装与离线</button><button id="save-management" class="wood-button large">存档管理</button></div><div id="teacher-row" class="teacher-row" hidden><div><b>教师模式</b><small>开启后冒险模式直接解锁，方便课堂演示</small></div><button id="teacher-mode" class="wood-button large" aria-pressed="${teacherMode}">${teacherMode ? '已开启' : '未开启'}</button></div><button id="close" class="text-button">返回主菜单</button>`, 'paper-panel settings-panel');
+  let titleClicks = 0;
+  $('#settings-title').onclick = () => {
+    titleClicks++;
+    if (titleClicks < 5) return;
+    titleClicks = 0;
+    $<HTMLElement>('#teacher-row').hidden = false;
+  };
+  $<HTMLButtonElement>('#teacher-mode').onclick = event => {
+    const button = event.currentTarget as HTMLButtonElement;
+    const next = !loadTeacherMode();
+    saveTeacherMode(next);
+    button.textContent = next ? '已开启' : '未开启';
+    button.setAttribute('aria-pressed', String(next));
+    updateAdventureEntry();
+  };
   $('#battle-display').onclick = toggleBattleDisplay;
   $('#pwa').onclick = showPwa;
   $('#save-management').onclick = saveManagementPanel;

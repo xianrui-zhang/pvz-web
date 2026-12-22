@@ -4,6 +4,7 @@ import { Game, type Zombie } from '../src/game/model';
 import { questionEngine } from '../src/edu/questions';
 import { EDU_RULES, EduSession, DEFAULT_EDU_SETTINGS } from '../src/edu/session';
 import { EDU_BASE_LEVEL, eduLevelConfig } from '../src/edu/config';
+import { EDU_UNLOCK, resolveEduUnlock } from '../src/edu/progress';
 import { combatTextureFiles, animationNames } from '../src/rendering/asset-plan';
 import runtime from '../public/assets/runtime/animations.json';
 
@@ -123,4 +124,32 @@ test('question engine covers all subjects and grades with normal plant resources
       }
     }
   }
+});
+
+test('adventure mode unlocks at 30 correct answers, 80% accuracy and one completed session', () => {
+  assert.equal(EDU_UNLOCK.correctAnswers, 30);
+  assert.equal(EDU_UNLOCK.accuracyPercent, 80);
+  assert.equal(EDU_UNLOCK.completedGames, 1);
+
+  const exact = resolveEduUnlock({ total: 50, right: 40 }, 1, false);
+  assert.equal(exact.accuracy, 80);
+  assert.equal(exact.unlocked, true);
+
+  const lowAccuracy = resolveEduUnlock({ total: 40, right: 31 }, 1, false);
+  assert.equal(lowAccuracy.accuracyMet, false);
+  assert.equal(lowAccuracy.unlocked, false);
+
+  const fewAnswers = resolveEduUnlock({ total: 30, right: 29 }, 1, false);
+  assert.equal(fewAnswers.correctMet, false);
+  assert.equal(fewAnswers.unlocked, false);
+
+  const noFinishedGame = resolveEduUnlock({ total: 40, right: 36 }, 0, false);
+  assert.equal(noFinishedGame.finishedMet, false);
+  assert.equal(noFinishedGame.unlocked, false);
+
+  const teacher = resolveEduUnlock({ total: 0, right: 0 }, 0, true);
+  assert.equal(teacher.unlocked, true);
+
+  const permanent = resolveEduUnlock({ total: 10, right: 5 }, 0, false, true);
+  assert.equal(permanent.unlocked, true);
 });
