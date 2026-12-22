@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game, type Zombie } from '../src/game/model';
 import { questionEngine } from '../src/edu/questions';
-import { EDU_RULES, EduSession, DEFAULT_EDU_SETTINGS, summonKindForStreak } from '../src/edu/session';
+import { EDU_RULES, EduSession, DEFAULT_EDU_SETTINGS } from '../src/edu/session';
 import { EDU_BASE_LEVEL, eduLevelConfig } from '../src/edu/config';
 import { combatTextureFiles, animationNames } from '../src/rendering/asset-plan';
 import runtime from '../public/assets/runtime/animations.json';
@@ -18,15 +18,11 @@ function startEduGame(): Game {
   return game;
 }
 
-test('education rules keep the pvz-edu solo/streak values', () => {
-  assert.equal(EDU_RULES.plantRewardSun, 10);
+test('education rules keep pvz-edu solo values without extra rewards', () => {
   assert.equal(EDU_RULES.plantWrongCooldownTicks, 300);
   assert.equal(EDU_RULES.waveBuffTicks, 2000);
   assert.equal(EDU_RULES.waveLockTicks, 800);
-  assert.equal(summonKindForStreak(1), 'peashooter');
-  assert.equal(summonKindForStreak(2), 'repeater');
-  assert.equal(summonKindForStreak(3), 'repeater');
-  assert.equal(summonKindForStreak(4), 'gatlingpea');
+  assert.equal(EDU_RULES.buffMultiplier, 1.3);
 
   const session = new EduSession().reset(DEFAULT_EDU_SETTINGS);
   const game = startEduGame();
@@ -34,8 +30,8 @@ test('education rules keep the pvz-edu solo/streak values', () => {
   assert.equal(session.answer(true, 1.2), 1);
   assert.equal(session.answer(true, 0.8), 2);
   assert.equal(session.bestStreak, 2);
-  session.rewardPlant(game);
-  assert.equal(game.sun, 60);
+  assert.equal(game.sun, 50);
+  assert.equal(game.plants.length, 0);
   session.penalizePlant(game, 'sunflower');
   assert.equal(game.cooldowns.sunflower, EDU_RULES.plantWrongCooldownTicks);
   assert.equal(session.answer(false, 1), 0);
@@ -65,20 +61,20 @@ test('education mode starts with the pvz-edu solo starting sun', () => {
   assert.equal(game.sun, 150);
 });
 
-test('big-wave answer only summons a plant when the answer is correct', () => {
+test('big-wave answers apply buff or ceasefire without summoning free plants', () => {
   const session = new EduSession().reset(DEFAULT_EDU_SETTINGS);
   const game = startEduGame();
+  const before = game.plants.length;
   session.answer(false, 1);
-  assert.equal(session.resolveWave(game, false), null);
-  assert.equal(game.plants.length, 0);
-  assert.equal(session.summons, 0);
+  session.resolveWave(game, false);
+  assert.equal(game.plants.length, before);
   assert.equal(game.attackLockIn, EDU_RULES.waveLockTicks);
 
   session.answer(true, 1);
-  assert.equal(session.resolveWave(game, true), 'peashooter');
-  assert.equal(game.plants.length, 1);
-  assert.equal(session.summons, 1);
+  session.resolveWave(game, true);
+  assert.equal(game.plants.length, before);
   assert.equal(game.attackBuffIn, EDU_RULES.waveBuffTicks);
+  assert.equal(session.report().bestStreak, 1);
 });
 
 test('custom question banks can be imported and cleared', () => {
@@ -87,18 +83,6 @@ test('custom question banks can be imported and cleared', () => {
   assert.equal(questionEngine.customCount().math, before + 1);
   questionEngine.clearCustom('math');
   assert.equal(questionEngine.customCount().math, 0);
-});
-
-test('combo summon places a free plant on the row under the most pressure', () => {
-  const game = startEduGame();
-  game.zombies = [zombie(1, 500), zombie(3, 500), { ...zombie(3, 520), id: 1001 }];
-  assert.equal(game.summonPlant('peashooter'), true);
-  const summoned = game.plants.at(-1)!;
-  assert.equal(summoned.kind, 'peashooter');
-  assert.equal(summoned.row, 3);
-  assert.equal(summoned.column, 0);
-  assert.equal(game.plants.filter(plant => plant.row === 3).length, 1);
-  assert.equal(game.planted, 1);
 });
 
 test('answer boost multiplies pea damage by 1.3 and ceasefire stops shooters', () => {
@@ -122,14 +106,11 @@ test('answer boost multiplies pea damage by 1.3 and ceasefire stops shooters', (
   assert.equal(game.zombies[0].health, 270 - 26);
 });
 
-test('education resources include summon plants and question engine covers all subjects and grades', () => {
+test('question engine covers all subjects and grades with normal plant resources', () => {
   const game = startEduGame();
-  const names = Object.keys(runtime.animations);
-  const clips = animationNames(game, names);
+  const clips = animationNames(game, Object.keys(runtime.animations));
   const textures = Object.keys(combatTextureFiles(game));
-  for (const kind of ['peashooter', 'repeater', 'gatlingpea']) {
-    assert.ok(clips.includes(kind) || ['peashooter', 'gatlingpea'].includes(kind), kind);
-  }
+  assert.ok(clips.includes('peashooter'));
   assert.ok(textures.includes('pea'));
   for (const subject of ['pinyin', 'english', 'math'] as const) {
     for (const grade of [1, 3, 4, 6]) {

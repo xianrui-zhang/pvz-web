@@ -75,8 +75,6 @@ export const PLANTS = {
 export interface LevelConfig {
   environment: Environment; label: string; title: string; description: string; rows: readonly number[]; initialSun: number;
   mode: 'lawn' | 'bowling' | 'conveyor' | 'whack' | 'vase'; seeds: readonly PlantKind[]; waveCount: number; reward: PlantKind | null;
-  /** Extra plants the mode may spawn dynamically; combat assets are prepared for them too. */
-  supportSeeds?: readonly PlantKind[];
 }
 // Original daytime starter cards also seed the adventure progression.
 export const ENDLESS: LevelConfig = {

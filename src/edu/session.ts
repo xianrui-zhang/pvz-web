@@ -1,7 +1,6 @@
 /* Education-mode rules session (ported from the solo rules in pvz-edu/js/game.js).
- * - Planting requires a correct answer: +10 sun reward; wrong answer cools the card 3 s.
+ * - Planting requires a correct answer; wrong answer cools the card 3 s. No extra reward.
  * - Big wave question: correct -> 20 s attack boost (x1.3); wrong -> 8 s ceasefire.
- * - Correct-answer combo summons free plants: 1 -> peashooter, 2+ -> repeater, 4+ -> gatlingpea.
  * - Learning performance gently adapts zombie speed around the configured base value. */
 
 import { isUpgrade, type PlantKind } from '../game/config';
@@ -21,19 +20,11 @@ export const DEFAULT_EDU_SETTINGS: EduSettings = {
 };
 
 export const EDU_RULES = {
-  plantRewardSun: 10,
   plantWrongCooldownTicks: 300, // 3 s at TICK_MS = 10
   waveBuffTicks: 2000, // 20 s
   waveLockTicks: 800, // 8 s
   buffMultiplier: 1.3,
-  summon: { base: 'peashooter', streak2: 'repeater', streak4: 'gatlingpea' },
 } as const;
-
-export function summonKindForStreak(streak: number): PlantKind {
-  if (streak >= 4) return EDU_RULES.summon.streak4;
-  if (streak >= 2) return EDU_RULES.summon.streak2;
-  return EDU_RULES.summon.base;
-}
 
 export interface EduRunReport {
   subject: EduSubject;
@@ -43,7 +34,6 @@ export interface EduRunReport {
   acc: number;
   avgT: number;
   bestStreak: number;
-  summons: number;
 }
 
 export class EduSession {
@@ -53,14 +43,13 @@ export class EduSession {
   total = 0;
   right = 0;
   timeSum = 0;
-  summons = 0;
 
   get accuracy(): number { return this.total ? Math.round(this.right / this.total * 100) : 0; }
   get averageTime(): number { return this.right ? Math.round(this.timeSum / this.right * 10) / 10 : 0; }
 
   reset(settings: EduSettings): this {
     this.settings = { ...settings };
-    this.streak = 0; this.bestStreak = 0; this.total = 0; this.right = 0; this.timeSum = 0; this.summons = 0;
+    this.streak = 0; this.bestStreak = 0; this.total = 0; this.right = 0; this.timeSum = 0;
     return this;
   }
 
@@ -79,11 +68,6 @@ export class EduSession {
   applyBaseModifiers(game: Game): void {
     game.plantPowerMul = this.settings.plantPowerMul;
     game.zombieSpeedMul = this.settings.zombieSpeedMul;
-  }
-
-  /** Correct planting answer rewards bonus sun (matches pvz-edu +10). */
-  rewardPlant(game: Game): void {
-    game.sun += EDU_RULES.plantRewardSun;
   }
 
   /** Wrong planting answer puts the card on a short cooldown (matches pvz-edu 3 s). */
@@ -105,19 +89,10 @@ export class EduSession {
     else game.attackLockIn = EDU_RULES.waveLockTicks;
   }
 
-  /** Resolve a big-wave answer: only a correct answer rewards a combo summon. */
-  resolveWave(game: Game, ok: boolean): PlantKind | null {
+  /** Resolve a big-wave answer: apply the buff/ceasefire and adapt difficulty, with no extra reward. */
+  resolveWave(game: Game, ok: boolean): void {
     this.applyWave(game, ok);
     this.adaptDifficulty(game);
-    return ok ? this.summon(game) : null;
-  }
-
-  /** Combo reward: summon a free plant on the row under the most pressure. */
-  summon(game: Game): PlantKind | null {
-    const kind = summonKindForStreak(this.streak);
-    if (!game.summonPlant(kind)) return null;
-    this.summons++;
-    return kind;
   }
 
   /** Learning performance adjusts zombie speed by at most +/-15% around the base setting. */
@@ -135,7 +110,6 @@ export class EduSession {
       acc: this.accuracy,
       avgT: this.averageTime,
       bestStreak: this.bestStreak,
-      summons: this.summons,
     };
   }
 }

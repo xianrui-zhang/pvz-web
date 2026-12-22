@@ -32,7 +32,7 @@ import { clearSurvival, loadSurvival, saveSurvival, completeLevel, allLevelsEnab
 import { ACHIEVEMENTS, Achievements } from './platform/achievements';
 import { questionEngine, statStore, type EduSubject } from './edu/questions';
 import { BANK_TEMPLATE } from './edu/banks';
-import { DEFAULT_EDU_SETTINGS, EDU_RULES, EduSession, type EduSettings } from './edu/session';
+import { DEFAULT_EDU_SETTINGS, EduSession, type EduSettings } from './edu/session';
 import { EDU_BASE_LEVEL, eduLevelConfig } from './edu/config';
 import { askEduQuiz, closeEduQuiz, isEduQuizOpen } from './edu/quiz';
 
@@ -93,6 +93,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
 </section>
 <footer><span>点击选卡、种植与收集阳光</span><span><kbd>1</kbd>–<kbd>6</kbd> 选卡　<kbd>Esc</kbd> 取消 / 暂停</span></footer>
 </main>`;
+document.body.insertAdjacentHTML('beforeend', '<div class="rotate-hint" role="alert"><div><b>请横屏游玩</b><span>旋转手机后继续答题与守护草坪</span></div></div>');
 const overlay = $('#overlay'); const audio = new GameAudio();
 let achievements = new Achievements(localStorage);
 let profile = new PlayerProfile(localStorage);
@@ -218,11 +219,22 @@ function eduEscape(text: string): string {
   return String(text ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]!));
 }
 function eduSubjectName(subject: EduSubject): string { return EDU_SUBJECT_NAMES[subject]; }
+const isTouchLayout = () => matchMedia('(pointer: coarse)').matches;
+async function preferMobileLandscape() {
+  if (!isTouchLayout()) return;
+  try {
+    if (!document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
+  } catch { /* fullscreen may be denied; the rotate hint still prompts landscape */ }
+  try {
+    const orientation = window.screen.orientation as ScreenOrientation & { lock?: (orientation: 'landscape') => Promise<void> };
+    await orientation?.lock?.('landscape');
+  } catch { /* orientation lock needs browser support and fullscreen */ }
+}
 
 function eduPanel() {
   const seg = (key: keyof EduSettings, options: [string, string][]) =>
     `<div class="edu-seg" data-edu-seg="${key}">${options.map(([value, label]) => `<button type="button" data-v="${value}" aria-pressed="${String(eduSettings[key]) === value}">${label}</button>`).join('')}</div>`;
-  panel(`<header class="picker-header"><div><h2>教育模式</h2><small>答题才能种植物 · 答对强化 · 连击召唤升级</small></div><button id="edu-close" class="wood-button">返回</button></header>
+  panel(`<header class="picker-header"><div><h2>教育模式</h2><small>答题才能种植物 · 大波题答对强化攻击</small></div><button id="edu-close" class="wood-button">返回</button></header>
     <div class="edu-config">
       <div class="edu-row"><span class="edu-label">学习科目</span>${seg('subject', [['pinyin', '拼音'], ['english', '英语'], ['math', '数学']])}</div>
       <div class="edu-row"><span class="edu-label">年级难度</span>${seg('grade', [['1', '一年级'], ['2', '二年级'], ['3', '三年级'], ['4', '四年级'], ['5', '五年级'], ['6', '六年级']])}</div>
@@ -230,7 +242,7 @@ function eduPanel() {
       <div class="edu-row"><span class="edu-label">僵尸速度</span>${seg('zombieSpeedMul', [['0.8', '慢'], ['1', '标准'], ['1.35', '快']])}</div>
       <div class="edu-row"><span class="edu-label">植物攻击力</span>${seg('plantPowerMul', [['0.8', '弱'], ['1', '标准'], ['1.3', '强']])}</div>
     </div>
-    <div class="edu-rules"><b>玩法规则</b>种植前答题：答对才能种下并奖励 ${EDU_RULES.plantRewardSun} 阳光，答错该植物冷却 3 秒 · 大波僵尸来袭前答题：答对植物攻击提升 20 秒，答错停火 8 秒 · 连续答对召唤植物伙伴：1 连击豌豆射手、2 连击双发射手、4 连击机枪射手 · 正确率越高僵尸越快，答错较多会略微减速（最多上下浮动 15%）</div>
+    <div class="edu-rules"><b>玩法规则</b>种植前答题：答对才能种下植物（无额外奖励），答错该植物冷却 3 秒 · 大波僵尸来袭前答题：答对植物攻击提升 20 秒，答错停火 8 秒 · 正确率越高僵尸越快，答错较多会略微减速（最多上下浮动 15%）</div>
     <p id="edu-summary" class="edu-summary">正在读取学习记录…</p>
     <div class="edu-actions"><button id="edu-start" class="wood-button large">开始教育模式</button><button id="edu-stats" class="wood-button">学习统计</button><button id="edu-bank" class="wood-button">题库管理</button><button class="text-button back-menu">返回主菜单</button></div>`,
     'paper-panel wide-panel edu-panel picker-panel');
@@ -378,6 +390,7 @@ async function startEduGame() {
   if (eduStarting) return;
   eduStarting = true;
   try {
+    void preferMobileLandscape();
     const timeout = new Promise<void>(resolve => { setTimeout(resolve, 800); });
     await Promise.race([Promise.all([questionEngine.ready, statStore.whenReady()]).then(() => {}), timeout]);
     overlay.hidden = true;
@@ -408,9 +421,7 @@ async function handleEduPlant(kind: PlantKind, column: number, row: number, x: n
   if (target.phase === 'playing') eduSession.adaptDifficulty(target);
   if (result.ok) {
     if (target.phase === 'playing' && target.plant(column, row)) {
-      eduSession.rewardPlant(target);
-      const summoned = eduSession.summon(target);
-      placementFeedback(`答对啦！+${EDU_RULES.plantRewardSun} 阳光${summoned ? ` · 连击召唤${PLANTS[summoned].name}` : ''}`, x, y);
+      placementFeedback(`答对啦！${PLANTS[kind].name}已种下`, x, y);
     }
   } else if (target.phase === 'playing') {
     eduSession.penalizePlant(target, kind);
@@ -430,8 +441,8 @@ async function handleEduWave() {
   eduSession.answer(result.ok, result.seconds);
   statStore.record(question, result.ok, result.seconds, 'solo');
   if (target.phase === 'playing') {
-    const summoned = eduSession.resolveWave(target, result.ok);
-    if (result.ok) placementFeedback(`答对！植物攻击提升 20 秒${summoned ? ` · 召唤${PLANTS[summoned].name}` : ''}`, 400, 280);
+    eduSession.resolveWave(target, result.ok);
+    if (result.ok) placementFeedback('答对！植物攻击提升 20 秒', 400, 280);
     else placementFeedback('答错了，植物停火 8 秒', 400, 280);
   }
   updateHud();
@@ -444,7 +455,7 @@ function eduReportPanel(won: boolean) {
   panel(`<span class="kicker">教育模式 · 对局报告</span><h2>${won ? '守住草坪啦！' : '僵尸吃掉了你的脑子！'}</h2>
     <p>${won ? '答题与防线都稳住了，继续加油！' : '再试一次，答对题目就能扭转战局。'}</p>
     <div class="facts">${eduSubjectName(rep.subject)} · ${rep.grade} 年级 · 击败 ${game.kills} 只僵尸 · 使用 ${game.planted} 株植物</div>
-    <div class="edu-stat-cards">${stat(rep.total, '答题总数')}${stat(rep.right, '答对题数')}${stat(rep.acc + '%', '正确率')}${stat(rep.avgT + 's', '平均用时')}${stat('×' + rep.bestStreak, '最高连击')}${stat(rep.summons, '连击召唤')}</div>
+    <div class="edu-stat-cards">${stat(rep.total, '答题总数')}${stat(rep.right, '答对题数')}${stat(rep.acc + '%', '正确率')}${stat(rep.avgT + 's', '平均用时')}${stat('×' + rep.bestStreak, '最高连击')}</div>
     <p class="edu-weak"><b>${weak.length ? '薄弱知识点' : '学习表现'}</b>：${weak.length ? weak.map(w => `${eduEscape(w.kp)}（${w.acc}%）`).join(' · ') : '暂无明显薄弱知识点，继续保持！'}</p>
     <button id="edu-again" class="wood-button large">再来一局</button>
     <button class="text-button back-menu">返回主菜单</button>`, 'paper-panel wide-panel reward-panel edu-report');

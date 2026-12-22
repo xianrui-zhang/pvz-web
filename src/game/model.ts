@@ -183,35 +183,7 @@ export class Game {
   /** Walking speed scaled by the mode's neutral zombie speed modifier (1 by default). */
   private moveSpeed(zombie: Zombie) { return walkingSpeed(zombie) * this.zombieSpeedMul; }
 
-  /** Place a free plant on the row under the most pressure (used by education combo rewards). */
-  summonPlant(kind: PlantKind): boolean {
-    if (this.phase !== 'playing') return false;
-    const rows = this.config.rows;
-    let best = rows[0], bestCount = -1;
-    for (const row of rows) {
-      const count = this.zombies.filter(z => !z.hypnotized && z.health > 0 && z.row === row).length;
-      if (count > bestCount) { best = row; bestCount = count; }
-    }
-    const row = bestCount <= 0 ? rows[Math.floor(this.random() * rows.length)] : best;
-    if (this.waterRow(row)) return false;
-    const occupied = (column: number) => this.plants.some(p => p.column === column && p.row === row)
-      || this.craters.some(c => c.column === column && c.row === row)
-      || this.graves.some(g => g.column === column && g.row === row)
-      || this.vases.some(v => v.column === column && v.row === row);
-    for (let column = 0; column < (this.boss ? 8 : BOARD.columns); column++) {
-      if (occupied(column)) continue;
-      this.plants.push({ id: ++this.id, kind, column, row, health: PLANTS[kind].health,
-        actionIn: Math.floor(this.random() * 151), born: this.ticks, shotAt: -100 });
-      this.planted++;
-      this.events.push({ kind: 'plant', x: cellX(column), y: this.rowY(row) });
-      return true;
-    }
-    return false;
-  }
-
   get hasConveyor() { return this.config.mode === 'bowling' || this.config.mode === 'conveyor'; }
-  /** Extra plant kinds the mode can summon at runtime; renderers preload their motion. */
-  get supportPlants(): readonly PlantKind[] { return this.config.supportSeeds ?? []; }
 
   get isSurvival() { return this.scenario !== 'adventure'; }
   get survivalGoal() { return this.scenario === 'survival-normal' ? 5 : this.scenario === 'survival-hard' ? 10 : null; }

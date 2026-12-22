@@ -5,7 +5,7 @@ import portable from '../game/data/portable-adventure.json';
 
 // Combat-only images wait for card selection; retained shots and craters also need them on resume.
 export function combatTextureFiles(game: Game) {
-  const plants = new Set([...game.seeds, ...(game.imitaterTarget?[game.imitaterTarget]:[]), ...game.plants.map(plant => plant.kind), ...game.supportPlants]);
+  const plants = new Set([...game.seeds, ...(game.imitaterTarget?[game.imitaterTarget]:[]), ...game.plants.map(plant => plant.kind)]);
   const files: Record<string, string> = {};
   if(game.campaign?.rake||game.rake)files.rake='original/rake.webp';
   if(game.campaign?.roofCleaner)files.roofCleaner='original/roof-cleaner.webp';
@@ -34,7 +34,7 @@ export function combatTextureFiles(game: Game) {
 // Include selected cards, retained defenses, wave enemies and their spawned forms.
 export function animationNames(game: Game, available: string[]) {
   const roots = new Set<string>(['sun', 'zombie']);
-  for (const kind of [...game.seeds, ...(game.imitaterTarget?[game.imitaterTarget]:[]), ...game.plants.map(p => p.kind), ...game.rollers.map(p => p.kind), ...game.supportPlants]) roots.add(kind);
+  for (const kind of [...game.seeds, ...(game.imitaterTarget?[game.imitaterTarget]:[]), ...game.plants.map(p => p.kind), ...game.rollers.map(p => p.kind)]) roots.add(kind);
   if (roots.has('fumeshroom')) roots.add('fume-cloud');
   const enemies = new Set([...game.waves.flat(), ...game.zombies.map(z => z.kind)]);
   if (game.config.mode === 'vase') for (const stage of portable.vaseStages) for (const content of stage.contents) {

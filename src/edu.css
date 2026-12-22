@@ -35,7 +35,7 @@
 .edu-stat{padding:.9cqw .4cqw;border:.2cqw solid #b08a4d;border-radius:.6cqw;background:#2c1b0f99;text-align:center}
 .edu-stat b{display:block;font-size:2.1cqw;color:#fff0ab}
 .edu-stat span{display:block;margin-top:.25cqw;font-size:1cqw;color:#d9c592}
-.edu-report .edu-stat-cards{grid-template-columns:repeat(6,minmax(0,1fr))}
+.edu-report .edu-stat-cards{grid-template-columns:repeat(5,minmax(0,1fr))}
 .edu-weak{margin:.9cqw 0;font-size:1.2cqw;color:#e9d6a4}
 .edu-weak span{display:inline-block;margin:.2cqw .4cqw;padding:.2cqw .8cqw;border-radius:1cqw;background:#7a3f1a;color:#ffe0ad}
 .edu-subj-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.9cqw;margin:1cqw 0}
@@ -86,8 +86,14 @@
 .edu-input:focus{box-shadow:0 0 0 .2cqw #ffe472}
 .edu-submit{padding:.6cqw 1.6cqw;font-size:1.4cqw}
 .edu-keypad{display:grid;grid-template-columns:repeat(4,1fr);gap:.5cqw;margin-top:.8cqw;max-width:46%}
-.edu-key{padding:.55cqw;border:0;border-radius:.45cqw;background:var(--hd-original-button) center/100% 100% no-repeat;color:#ffedb8;font-size:1.5cqw;font-weight:bold}
+.edu-keypad.is-letter{grid-template-columns:repeat(9,minmax(0,1fr));max-width:82%}
+.edu-key{padding:.55cqw;border:0;border-radius:.45cqw;background:var(--hd-original-button) center/100% 100% no-repeat;color:#ffedb8;font-size:1.5cqw;font-weight:bold;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 .edu-key:hover{filter:brightness(1.12)}
+.edu-option,.edu-submit,.edu-key{touch-action:manipulation}
+.edu-input{-webkit-user-select:text;user-select:text}
+.rotate-hint{display:none;position:fixed;inset:0;z-index:9999;align-items:center;justify-content:center;padding:24px;background:#0f1911f2;color:#f4e9c9;text-align:center;font-size:16px;line-height:1.7}
+.rotate-hint b{display:block;margin-bottom:8px;color:#ffe9a8;font-size:22px}
+@media (orientation:portrait) and (pointer:coarse){.rotate-hint{display:flex}}
 .edu-feedback{margin-top:.9cqw;padding:.6cqw .9cqw;border-radius:.45cqw;font-size:1.3cqw;font-weight:bold}
 .edu-feedback.ok{background:#2f4d1ecc;color:#d8f3a8;border:1px solid #86a94d}
 .edu-feedback.no{background:#57281bcc;color:#ffd7bf;border:1px solid #a95c3e}
@@ -126,6 +132,7 @@
   .edu-input{font-size:15px;padding:6px 8px;border-width:2px}
   .edu-submit{font-size:12px;padding:6px 12px}
   .edu-keypad{max-width:72%;gap:4px;margin-top:8px}
+  .edu-keypad.is-letter{max-width:100%;grid-template-columns:repeat(9,minmax(0,1fr))}
   .edu-key{font-size:13px;padding:6px 0}
   .edu-feedback{font-size:11px;padding:6px 8px;margin-top:8px}
   .edu-bank{gap:6px}
@@ -141,4 +148,39 @@
   .edu-table th,.edu-table td{padding:4px 6px}
   .edu-recent{max-height:140px;gap:3px;padding:5px}
   .edu-recent-item{grid-template-columns:48px 30px minmax(0,1fr) 28px 32px 28px;gap:4px;font-size:9px;padding:3px 4px}
+}
+
+/* Phone landscape: keep the quiz and education panels compact and touch-friendly. */
+@media (orientation:landscape) and (max-height:600px) and (pointer:coarse){
+  .edu-quiz{padding:4px 10px}
+  .edu-quiz-box{width:92%;max-height:96%;padding:8px 12px;border-width:3px;border-radius:10px}
+  .edu-quiz-head{margin-bottom:4px}
+  .edu-purpose{font-size:13px}
+  .edu-sub{font-size:10px;padding:2px 7px}
+  .edu-question{font-size:clamp(15px,3.2vh,21px);line-height:1.3}
+  .edu-tip{margin-top:4px;padding:4px 8px;font-size:11px}
+  .edu-options{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:6px;margin-top:8px}
+  .edu-option{padding:8px 6px;font-size:14px;border-width:2px;border-radius:6px;min-height:36px}
+  .edu-input-row{gap:6px;margin-top:8px}
+  .edu-input{padding:6px 8px;font-size:16px;border-width:2px}
+  .edu-submit{padding:6px 12px;font-size:13px}
+  .edu-keypad{gap:4px;margin-top:6px;max-width:none}
+  .edu-keypad.is-letter{grid-template-columns:repeat(9,minmax(0,1fr));max-width:none}
+  .edu-key{font-size:13px;padding:5px 0;min-height:32px}
+  .edu-feedback{margin-top:6px;padding:5px 8px;font-size:12px}
+  .edu-panel.picker-panel{width:94%;padding:8px 12px}
+  .edu-panel .picker-header{min-height:42px;margin-bottom:6px}
+  .edu-panel .picker-header h2{font-size:19px}
+  .edu-panel .picker-header small{font-size:10px}
+  .edu-row{gap:8px}
+  .edu-label{flex-basis:76px;font-size:11px}
+  .edu-seg button{font-size:11px;padding:5px 9px}
+  .edu-rules{font-size:11px;line-height:1.5;padding:6px 8px;margin:6px 0}
+  .edu-config{gap:6px;margin:8px 0}
+  .edu-stat-cards,.edu-report .edu-stat-cards{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+  .edu-stat b{font-size:17px}.edu-stat span{font-size:9px}
+  .edu-subj-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .edu-days{padding:6px 8px}
+  .edu-table-wrap,.edu-recent{max-height:130px}
+  .edu-bank .edu-bank-text{min-height:64px;font-size:12px}
 }

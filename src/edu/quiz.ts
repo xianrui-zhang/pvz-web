@@ -31,6 +31,11 @@ function eduEqual(a: string, b: string): boolean {
   return String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
 }
 
+function isTouchQuiz(): boolean {
+  return typeof matchMedia === 'function'
+    && (matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && matchMedia('(hover: none)').matches));
+}
+
 function ensureRoot(container: HTMLElement): HTMLDivElement {
   if (root?.isConnected) return root;
   const el = document.createElement('div');
@@ -80,6 +85,7 @@ export function askEduQuiz(container: HTMLElement, purpose: string, question: Qu
     optionsEl.innerHTML = '';
     keypad.innerHTML = '';
     keypad.hidden = true;
+    keypad.classList.remove('is-letter');
     feedback.hidden = true;
     feedback.textContent = '';
     feedback.classList.remove('ok', 'no');
@@ -134,8 +140,12 @@ export function askEduQuiz(container: HTMLElement, purpose: string, question: Qu
         optionsEl.append(button);
       }
     } else {
+      const touch = isTouchQuiz();
+      const numeric = !Number.isNaN(parseFloat(question.answer));
       input.value = '';
       input.disabled = false;
+      input.readOnly = touch;
+      input.inputMode = touch ? 'none' : 'text';
       submit.disabled = false;
       const submitAnswer = () => {
         if (answered) return;
@@ -148,9 +158,13 @@ export function askEduQuiz(container: HTMLElement, purpose: string, question: Qu
       input.onkeydown = event => {
         if (event.key === 'Enter') { event.preventDefault(); submitAnswer(); }
       };
-      if (!Number.isNaN(parseFloat(question.answer))) {
+      if (numeric || touch) {
+        const keys = numeric
+          ? ['7', '8', '9', '4', '5', '6', '1', '2', '3', '0', '.', '⌫']
+          : ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p', 'a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', 'z', 'x', 'c', 'v', 'b', 'n', 'm', '⌫'];
         keypad.hidden = false;
-        for (const key of ['7', '8', '9', '4', '5', '6', '1', '2', '3', '0', '.', '⌫']) {
+        keypad.classList.toggle('is-letter', !numeric);
+        for (const key of keys) {
           const button = document.createElement('button');
           button.type = 'button';
           button.className = 'edu-key';
@@ -160,12 +174,13 @@ export function askEduQuiz(container: HTMLElement, purpose: string, question: Qu
             if (key === '⌫') input.value = input.value.slice(0, -1);
             else if (key === '.') { if (!input.value.includes('.')) input.value += '.'; }
             else input.value += key;
-            input.focus();
+            if (!touch) input.focus();
           };
           keypad.append(button);
         }
       }
-      window.setTimeout(() => { if (!answered) input.focus(); }, 40);
+      if (touch) input.blur();
+      else window.setTimeout(() => { if (!answered) input.focus(); }, 40);
     }
 
     pending = current;
