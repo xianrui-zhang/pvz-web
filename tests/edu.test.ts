@@ -13,7 +13,7 @@ function zombie(row: number, x: number, health = 270): Zombie {
 }
 function startEduGame(): Game {
   const game = new Game(EDU_BASE_LEVEL, 7, 'adventure', 'day', null, eduLevelConfig());
-  for (const kind of ['peashooter', 'sunflower', 'cherrybomb', 'wallnut', 'potatomine', 'snowpea']) game.chooseSeed(kind);
+  for (const kind of ['peashooter', 'sunflower', 'cherrybomb', 'wallnut', 'potatomine', 'snowpea'] as const) game.chooseSeed(kind);
   game.start();
   return game;
 }
