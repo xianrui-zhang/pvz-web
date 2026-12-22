@@ -7,7 +7,10 @@ import { isUpgrade, type PlantKind } from '../game/config';
 import type { Game } from '../game/model';
 import type { AnswerMode, EduSubject } from './questions';
 
+export type EduGameMode = 'solo' | 'battle';
+
 export interface EduSettings {
+  mode: EduGameMode;
   subject: EduSubject;
   grade: number;
   answerMode: AnswerMode;
@@ -16,7 +19,7 @@ export interface EduSettings {
 }
 
 export const DEFAULT_EDU_SETTINGS: EduSettings = {
-  subject: 'pinyin', grade: 4, answerMode: 'choice', zombieSpeedMul: 1, plantPowerMul: 1,
+  mode: 'solo', subject: 'pinyin', grade: 4, answerMode: 'choice', zombieSpeedMul: 1, plantPowerMul: 1,
 };
 
 export const EDU_RULES = {

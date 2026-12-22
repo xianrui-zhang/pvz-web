@@ -107,6 +107,9 @@ export class Game {
   attackLockIn = 0;
   zombieSpeedMul = 1;
   plantPowerMul = 1;
+  // Two-player education duel: manual base HP, no regular waves/sun/mowers.
+  duel = false;
+  duelBaseHp = 0;
 
   constructor(readonly level: LevelId, seed: number, readonly scenario: 'adventure' | SurvivalMode = 'adventure', readonly survivalScene: SurvivalScene = 'day', readonly campaign: CampaignRules | null = null, configOverride?: LevelConfig) {
     if (scenario === 'adventure' && level === 40) this.stormIn = 400;
@@ -229,6 +232,60 @@ export class Game {
       if (this.level === 2) { this.tutorial = 'sunflower'; this.waveIn=5000; }
     }
   }
+  /** Enter two-player duel mode: no sun/waves/shovel, base HP replaces mowers. */
+  startDuel(baseHp = 5) {
+    this.duel = true;
+    this.duelBaseHp = baseHp;
+    this.mowers = [];
+    this.sun = 0;
+    this.tutorial = 'off';
+    this.autoCollectSun = false;
+    this.attackBuffIn = 0;
+    this.attackLockIn = 0;
+    this.seeds = ['peashooter', 'repeater', 'gatlingpea'];
+    this.phase = 'playing';
+    this.started = true;
+  }
+
+  /** Duel reward: place a free plant on the row under the most pressure. */
+  summonDuelPlant(kind: PlantKind): boolean {
+    if (!this.duel || this.phase !== 'playing') return false;
+    const rows = this.config.rows;
+    let row = rows[Math.floor(this.random() * rows.length)];
+    if (this.zombies.length) {
+      let best = -1;
+      for (const candidate of rows) {
+        const count = this.zombies.filter(z => !z.hypnotized && z.health > 0 && z.row === candidate).length;
+        if (count > best) { best = count; row = candidate; }
+      }
+    }
+    let column = -1;
+    for (let c = 0; c < BOARD.columns; c++) {
+      if (!this.plants.some(p => p.column === c && p.row === row)) { column = c; break; }
+    }
+    if (column < 0) return false;
+    this.plants.push({ id: ++this.id, kind, column, row, health: PLANTS[kind].health,
+      actionIn: kind === 'gatlingpea' ? 100 : Math.floor(this.random() * 151), born: this.ticks, shotAt: -100 });
+    this.planted++;
+    this.events.push({ kind: 'plant', x: cellX(column), y: this.rowY(row) });
+    return true;
+  }
+
+  /** Duel reward: spawn a zombie on a random lane at the right edge. */
+  summonDuelZombie(kind: ZombieKind): boolean {
+    if (!this.duel || this.phase !== 'playing') return false;
+    const rows = this.config.rows;
+    const row = rows[Math.floor(this.random() * rows.length)];
+    this.spawnZombie(kind, row, 810 + Math.floor(this.random() * 50), 0);
+    return true;
+  }
+
+  endDuel(p1Wins: boolean) {
+    if (this.phase === 'won' || this.phase === 'lost') return;
+    this.phase = p1Wins ? 'won' : 'lost';
+    this.events.push({ kind: p1Wins ? 'win' : 'lose', x: 400, y: 300 });
+  }
+
   beginShovelLesson() {
     this.plants = [[5,1],[7,2],[6,3]].map(([column,row])=>({id:++this.id,kind:'peashooter',column,row,health:300,actionIn:0,born:0,shotAt:-100}));
     this.tutorial='shovel'; this.phase='playing';
@@ -841,6 +898,21 @@ export class Game {
     }
     this.kills += this.zombies.filter(zombie => !zombie.hypnotized && zombie.health <= 0).length;
     this.zombies = this.zombies.filter(zombie => zombie.health > 0 && !((zombie.hypnotized || zombie.backwards) && zombie.x > 900));
+    if (this.duel) {
+      const breached = this.zombies.filter(zombie => !zombie.hypnotized && !zombie.underground && !zombie.backwards && zombie.health > 0 && zombie.x <= 12);
+      if (breached.length) {
+        for (const zombie of breached) {
+          const index = this.zombies.indexOf(zombie);
+          if (index !== -1) this.zombies.splice(index, 1);
+        }
+        this.duelBaseHp = Math.max(0, this.duelBaseHp - breached.length);
+        if (this.duelBaseHp <= 0) {
+          this.phase = 'lost';
+          this.events.push({ kind: 'lose', x: 400, y: 300 });
+        }
+      }
+      return;
+    }
     if (this.zombies.some(zombie => !zombie.hypnotized && !zombie.underground && !zombie.backwards && zombie.x < -35)) {
       this.phase = 'lost';
       this.events.push({ kind: 'lose', x: 400, y: 300 });

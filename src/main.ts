@@ -34,6 +34,7 @@ import { questionEngine, statStore, type EduSubject } from './edu/questions';
 import { BANK_TEMPLATE } from './edu/banks';
 import { DEFAULT_EDU_SETTINGS, EduSession, type EduSettings } from './edu/session';
 import { EDU_BASE_LEVEL, eduLevelConfig } from './edu/config';
+import { BATTLE_RULES, EduBattle, type BattlePlayerId, type BattleResult } from './edu/battle';
 import { EDU_UNLOCK, loadAdventureUnlocked, loadEduGamesCompleted, loadTeacherMode, markEduGameCompleted, resolveEduUnlock, saveAdventureUnlocked, saveTeacherMode, type EduUnlockState } from './edu/progress';
 import { askEduQuiz, closeEduQuiz, isEduQuizOpen } from './edu/quiz';
 
@@ -81,6 +82,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
     <div class="garden-defenders" aria-hidden="true"><img class="defender-sunflower" src="${asset('sunflower.png')}" alt=""/><img class="defender-pea" src="${asset('peashooter.png')}" alt=""/><img class="defender-wallnut" src="${asset('wallnut.png')}" alt=""/></div>
     <nav class="menu-modes" aria-label="游戏模式">
       <button id="edu" class="mode-button mode-edu"><img src="${asset('sunflower.png')}" alt=""/><span><strong>教育模式</strong><small>答题种植物 · 学习统计</small></span></button>
+      <button id="duel" class="mode-button mode-edu mode-duel"><img src="${asset('peashooter.png')}" alt=""/><span><strong>双人对战</strong><small>同屏分区答题 · 植物方 vs 僵尸方</small></span></button>
       <button id="adventure" class="mode-button mode-adventure mode-locked" aria-label="开始冒险"><span class="mode-eyebrow">守住你的草坪</span><strong>冒险模式</strong><span class="mode-detail">种下第一道防线 <b aria-hidden="true">▶</b></span></button>
       <button id="endless" class="mode-button mode-endless" disabled aria-disabled="true"><span class="menu-trophy" aria-hidden="true"></span><span><strong>生存模式</strong><small>普通 · 困难 · 无尽挑战</small></span></button>
     </nav>
@@ -131,7 +133,18 @@ let eduMode = false;
 let eduStarting = false;
 let eduSettings: EduSettings = { ...DEFAULT_EDU_SETTINGS };
 let eduGameRecorded = false;
+let eduBattle: EduBattle | null = null;
+let battleHud: HTMLElement | null = null;
+let eduBattleReported = false;
 const eduSession = new EduSession();
+function clearEduBattleHud() {
+  battleHud?.remove(); battleHud = null;
+  document.querySelector('.page')?.classList.remove('edu-battle-mode');
+}
+function clearEduBattle() {
+  eduBattle = null; eduBattleReported = false;
+  clearEduBattleHud();
+}
 const EDU_SUBJECT_NAMES: Record<EduSubject, string> = { pinyin: '拼音', english: '英语', math: '数学' };
 function clearPlacementFeedback() {
   clearTimeout(feedbackTimer); $('#planting-feedback').hidden = true;
@@ -152,6 +165,7 @@ const backLabel = () => game.isSurvival && game.phase !== 'lost' && game.phase !
 
 function showMenu() {
   clearPlacementFeedback();
+  clearEduBattle();
   eduMode = false; closeEduQuiz();
   $('.page').classList.remove('in-battle', 'endless-game');
   bankCoins(); dialogueAdvance=null; game.pause(); screen = 'menu'; clock.reset(); if (scene) void scene.release();
@@ -298,22 +312,25 @@ function adventureUnlockPanel(state: EduUnlockState = currentAdventureUnlock()) 
       <div class="edu-actions"><button id="adventure-go-learn" class="wood-button large">去答题</button><button class="text-button back-menu">返回菜单</button></div>
     </div>`, 'paper-panel wide-panel edu-panel edu-unlock-panel picker-panel');
   $<HTMLButtonElement>('#adventure-lock-back').onclick = closeMenuPanel;
-  $<HTMLButtonElement>('#adventure-go-learn').onclick = eduPanel;
+  $<HTMLButtonElement>('#adventure-go-learn').onclick = () => eduPanel();
   document.querySelectorAll<HTMLButtonElement>('.edu-unlock-panel .back-menu').forEach(button => button.onclick = closeMenuPanel);
 }
 
-function eduPanel() {
+function eduPanel(mode: EduSettings['mode'] = eduSettings.mode) {
+  if (eduSettings.mode !== mode) eduSettings.mode = mode;
   const seg = (key: keyof EduSettings, options: [string, string][]) =>
     `<div class="edu-seg" data-edu-seg="${key}">${options.map(([value, label]) => `<button type="button" data-v="${value}" aria-pressed="${String(eduSettings[key]) === value}">${label}</button>`).join('')}</div>`;
-  panel(`<header class="picker-header"><div><h2>教育模式</h2><small>答题才能种植物 · 大波题答对强化攻击</small></div><button id="edu-close" class="wood-button">返回</button></header>
+  panel(`<header class="picker-header"><div><h2>教育模式</h2><small>答题种植物 · 大波强化 / 双人同屏竞速</small></div><button id="edu-close" class="wood-button">返回</button></header>
     <div class="edu-config">
+      <div class="edu-row"><span class="edu-label">游戏模式</span>${seg('mode', [['solo', '单人生存'], ['battle', '双人对战']])}</div>
       <div class="edu-row"><span class="edu-label">学习科目</span>${seg('subject', [['pinyin', '拼音'], ['english', '英语'], ['math', '数学']])}</div>
       <div class="edu-row"><span class="edu-label">年级难度</span>${seg('grade', [['1', '一年级'], ['2', '二年级'], ['3', '三年级'], ['4', '四年级'], ['5', '五年级'], ['6', '六年级']])}</div>
       <div class="edu-row" id="edu-answer-row"><span class="edu-label">英语答题形式</span>${seg('answerMode', [['choice', '四选一'], ['input', '拼写输入']])}</div>
       <div class="edu-row"><span class="edu-label">僵尸速度</span>${seg('zombieSpeedMul', [['0.8', '慢'], ['1', '标准'], ['1.35', '快']])}</div>
       <div class="edu-row"><span class="edu-label">植物攻击力</span>${seg('plantPowerMul', [['0.8', '弱'], ['1', '标准'], ['1.3', '强']])}</div>
     </div>
-    <div class="edu-rules"><b>玩法规则</b>种植前答题：答对才能种下植物（无额外奖励），答错该植物冷却 3 秒 · 大波僵尸来袭前答题：答对植物攻击提升 20 秒，答错停火 8 秒 · 正确率越高僵尸越快，答错较多会略微减速（最多上下浮动 15%）</div>
+    <div class="edu-rules" id="edu-solo-rules"><b>玩法规则 · 单人生存</b>种植前答题：答对才能种下植物（无额外奖励），答错该植物冷却 3 秒 · 大波僵尸来袭前答题：答对植物攻击提升 20 秒，答错停火 8 秒 · 正确率越高僵尸越快，答错较多会略微减速（最多上下浮动 15%）</div>
+    <div class="edu-rules" id="edu-battle-rules" hidden><b>玩法规则 · 双人对战</b>玩家1（植物方）与玩家2（僵尸方）同屏分区答题，每 7 秒同题竞速 · 先答对者获得 10 秒战场优势（己方单位强化 30%）并锁定对手 3 秒 · 答对自动召唤单位：植物方 2 连击双发射手、4 连击机枪射手；僵尸方 3 连击路障僵尸、5 连击铁桶僵尸 · 答错锁定 5 秒，未答 20 秒自动换题 · 倒计时 180 秒，基地 5 血，结束时基地有血则植物方胜</div>
     <p id="edu-summary" class="edu-summary">正在读取学习记录…</p>
     <div class="edu-actions"><button id="edu-start" class="wood-button large">开始教育模式</button><button id="edu-stats" class="wood-button">学习统计</button><button id="edu-bank" class="wood-button">题库管理</button><button class="text-button back-menu">返回主菜单</button></div>`,
     'paper-panel wide-panel edu-panel picker-panel');
@@ -327,7 +344,11 @@ function eduPanel() {
         button.setAttribute('aria-pressed', String(active));
       });
     });
-    $<HTMLElement>('#edu-answer-row').hidden = eduSettings.subject !== 'english';
+    const battleMode = eduSettings.mode === 'battle';
+    $<HTMLElement>('#edu-answer-row').hidden = battleMode || eduSettings.subject !== 'english';
+    $<HTMLElement>('#edu-solo-rules').hidden = battleMode;
+    $<HTMLElement>('#edu-battle-rules').hidden = !battleMode;
+    $<HTMLButtonElement>('#edu-start').textContent = battleMode ? '开始双人对战' : '开始教育模式';
   };
   document.querySelectorAll<HTMLButtonElement>('[data-edu-seg] button').forEach(button => {
     button.onclick = () => {
@@ -337,13 +358,14 @@ function eduPanel() {
       else if (key === 'zombieSpeedMul') eduSettings.zombieSpeedMul = Number(raw);
       else if (key === 'plantPowerMul') eduSettings.plantPowerMul = Number(raw);
       else if (key === 'subject') eduSettings.subject = raw as EduSubject;
+      else if (key === 'mode') eduSettings.mode = raw as EduSettings['mode'];
       else eduSettings.answerMode = raw as EduSettings['answerMode'];
       refresh();
     };
   });
   refresh();
   $<HTMLButtonElement>('#edu-close').onclick = closeMenuPanel;
-  $<HTMLButtonElement>('#edu-start').onclick = () => { void startEduGame(); };
+  $<HTMLButtonElement>('#edu-start').onclick = () => { if (eduSettings.mode === 'battle') void startEduBattle(); else void startEduGame(); };
   $<HTMLButtonElement>('#edu-stats').onclick = () => { void eduStatsPanel(); };
   $<HTMLButtonElement>('#edu-bank').onclick = () => { eduBankPanel(); };
   document.querySelectorAll<HTMLButtonElement>('.edu-panel .back-menu').forEach(button => button.onclick = closeMenuPanel);
@@ -372,7 +394,7 @@ function eduBankPanel(subject: EduSubject = 'pinyin') {
       <div class="edu-bank-row"><label class="edu-file-button">选择 JSON 文件<input type="file" id="edu-bank-file" accept=".json,application/json" hidden/></label><span id="edu-bank-status" class="edu-summary" role="status"></span></div>
       <div class="edu-actions"><button id="edu-bank-import" class="wood-button large">导入题库</button><button id="edu-bank-clear" class="wood-button">清空${eduSubjectName(subject)}自定义题</button></div>
     </div>`, 'paper-panel wide-panel edu-panel edu-bank-panel picker-panel');
-  $<HTMLButtonElement>('#edu-bank-back').onclick = eduPanel;
+  $<HTMLButtonElement>('#edu-bank-back').onclick = () => eduPanel();
   document.querySelectorAll<HTMLButtonElement>('[data-bank-subject]').forEach(button => {
     button.onclick = () => eduBankPanel(button.dataset.bankSubject as EduSubject);
   });
@@ -422,7 +444,7 @@ function eduBankPanel(subject: EduSubject = 'pinyin') {
 
 async function eduStatsPanel() {
   panel('<header class="picker-header"><div><h2>学习统计</h2><small>教育模式 · 本地保存学习记录</small></div><button id="edu-stats-back" class="wood-button">返回</button></header><p class="edu-summary">正在读取本地学习记录…</p>', 'paper-panel wide-panel edu-panel stats-panel picker-panel');
-  $<HTMLButtonElement>('#edu-stats-back').onclick = eduPanel;
+  $<HTMLButtonElement>('#edu-stats-back').onclick = () => eduPanel();
   await statStore.whenReady();
   if (!document.getElementById('edu-stats-back')) return;
   const rep = statStore.report();
@@ -450,8 +472,8 @@ async function eduStatsPanel() {
     <p class="edu-summary">存储方式：${rep.storage} · 记录只保存在当前浏览器</p>` : '<p class="edu-summary">还没有答题记录，快去玩一局教育模式吧！答题数据会保存在本机浏览器中。</p>'}
     <div class="edu-actions"><button id="edu-stats-clear" class="wood-button" ${rep.total ? '' : 'disabled'}>清空统计数据</button><button class="text-button" id="edu-stats-back2">返回</button></div>`,
     'paper-panel wide-panel edu-panel stats-panel picker-panel');
-  $<HTMLButtonElement>('#edu-stats-back').onclick = eduPanel;
-  $<HTMLButtonElement>('#edu-stats-back2').onclick = eduPanel;
+  $<HTMLButtonElement>('#edu-stats-back').onclick = () => eduPanel();
+  $<HTMLButtonElement>('#edu-stats-back2').onclick = () => eduPanel();
   $<HTMLButtonElement>('#edu-stats-clear').onclick = async () => {
     if (!window.confirm('确定清空所有学习统计数据吗？')) return;
     await statStore.clear();
@@ -463,11 +485,13 @@ async function startEduGame() {
   if (eduStarting) return;
   eduStarting = true;
   try {
+    clearEduBattle();
     void preferMobileLandscape();
     const timeout = new Promise<void>(resolve => { setTimeout(resolve, 800); });
     await Promise.race([Promise.all([questionEngine.ready, statStore.whenReady()]).then(() => {}), timeout]);
     overlay.hidden = true;
     eduMode = true;
+    eduSettings.mode = 'solo';
     questionEngine.config.subject = eduSettings.subject;
     questionEngine.config.grade = eduSettings.grade;
     questionEngine.config.answerMode = eduSettings.answerMode;
@@ -522,6 +546,142 @@ async function handleEduWave() {
   updateHud();
 }
 
+function formatBattleTime(seconds: number): string {
+  const safe = Math.max(0, Math.ceil(seconds));
+  return `${String(Math.floor(safe / 60)).padStart(2, '0')}:${String(safe % 60).padStart(2, '0')}`;
+}
+
+function battleStatusText(id: BattlePlayerId): string {
+  if (!eduBattle) return '';
+  const player = eduBattle.player(id);
+  if (eduBattle.finished) return '对局结束';
+  const now = game.ticks;
+  const status: string[] = [];
+  if (player.buffUntil > now) status.push(`${id === 'p1' ? '攻击提升 30%' : '僵尸加速 30%'} · 剩余 ${Math.ceil((player.buffUntil - now) / 100)} 秒`);
+  if (player.lockUntil > now) status.push(`锁定 ${Math.ceil((player.lockUntil - now) / 100)} 秒`);
+  if (player.question) status.push('答题中');
+  else if (player.lockUntil <= now) status.push('等待出题…');
+  return status.join(' · ');
+}
+
+function ensureBattleHud(): HTMLElement {
+  if (!battleHud || !battleHud.isConnected) {
+    battleHud = document.createElement('div');
+    battleHud.id = 'edu-battle-hud';
+    battleHud.className = 'edu-battle-hud';
+    battleHud.innerHTML = `<div class="edu-battle-top"><span class="edu-battle-timer" data-battle-timer>03:00</span><span class="edu-battle-base">植物基地 <b data-battle-base>${BATTLE_RULES.baseHp}</b> / ${BATTLE_RULES.baseHp}</span><span class="edu-battle-hint">答对召唤单位 · 先答对获 10 秒优势并锁定对手 3 秒</span></div><div class="edu-battle-panels"><section class="edu-battle-panel p1" data-battle-panel="p1"></section><section class="edu-battle-panel p2" data-battle-panel="p2"></section></div>`;
+    $('#game-frame').append(battleHud);
+    battleHud.addEventListener('click', event => {
+      const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-battle-answer]');
+      if (!button || !eduBattle) return;
+      const id = button.dataset.battleAnswer as BattlePlayerId;
+      const result = eduBattle.answer(id, button.dataset.v ?? '', game);
+      if (result === 'ignored') return;
+      renderBattleHud();
+      updateHud();
+    });
+  }
+  return battleHud;
+}
+
+function renderBattleHud() {
+  if (!eduBattle) return;
+  const hud = ensureBattleHud();
+  const now = game.ticks;
+  const timer = hud.querySelector<HTMLElement>('[data-battle-timer]');
+  const base = hud.querySelector<HTMLElement>('[data-battle-base]');
+  if (timer) timer.textContent = formatBattleTime(eduBattle.remainingSeconds());
+  if (base) base.textContent = String(game.duelBaseHp);
+  for (const id of ['p1', 'p2'] as const) {
+    const player = eduBattle.player(id);
+    const panelEl = hud.querySelector<HTMLElement>(`[data-battle-panel="${id}"]`);
+    if (!panelEl) continue;
+    const question = player.question;
+    const optionsHtml = (question?.options ?? []).map(option =>
+      `<button type="button" class="edu-battle-option" data-battle-answer="${id}" data-v="${eduEscape(option)}">${eduEscape(option)}</button>`).join('');
+    const questionHtml = question
+      ? `${eduEscape(question.text)}${question.sub ? `<small>${eduEscape(question.sub)}</small>` : ''}`
+      : `<span class="edu-battle-empty">${player.lockUntil > now ? '暂时锁定，稍后自动出新题' : '等待下一题…'}</span>`;
+    panelEl.innerHTML = `<header class="edu-battle-panel-head"><b>${id === 'p1' ? '玩家1 · 植物方' : '玩家2 · 僵尸方'}</b><div class="edu-battle-meta"><span>得分 <strong>${player.score}</strong></span><span>连击 ×${player.streak}</span></div></header>
+      <div class="edu-battle-status" data-battle-status="${id}">${battleStatusText(id)}</div>
+      <div class="edu-battle-question">${questionHtml}</div>
+      ${question ? `<div class="edu-battle-options">${optionsHtml}</div>` : ''}
+      <div class="edu-battle-message ${player.messageKind}">${eduEscape(player.message)}</div>`;
+  }
+}
+
+function updateBattleHudLive() {
+  if (!eduBattle || !battleHud) return;
+  const timer = battleHud.querySelector<HTMLElement>('[data-battle-timer]');
+  if (timer) timer.textContent = formatBattleTime(eduBattle.remainingSeconds());
+  const base = battleHud.querySelector<HTMLElement>('[data-battle-base]');
+  if (base) base.textContent = String(game.duelBaseHp);
+  for (const id of ['p1', 'p2'] as const) {
+    const status = battleHud.querySelector<HTMLElement>(`[data-battle-status="${id}"]`);
+    if (!status) continue;
+    const text = battleStatusText(id);
+    if (status.textContent !== text) status.textContent = text;
+  }
+}
+
+async function startEduBattle() {
+  if (eduStarting) return;
+  eduStarting = true;
+  try {
+    void preferMobileLandscape();
+    const timeout = new Promise<void>(resolve => { setTimeout(resolve, 800); });
+    await Promise.race([Promise.all([questionEngine.ready, statStore.whenReady()]).then(() => {}), timeout]);
+    clearEduBattle();
+    overlay.hidden = true;
+    eduMode = true;
+    eduSettings.mode = 'battle';
+    questionEngine.config.subject = eduSettings.subject;
+    questionEngine.config.grade = eduSettings.grade;
+    questionEngine.config.answerMode = 'choice';
+    eduGameRecorded = false;
+    eduBattleReported = false;
+    game = new Game(EDU_BASE_LEVEL, Date.now(), 'adventure', 'day', null, eduLevelConfig());
+    game.startDuel(BATTLE_RULES.baseHp);
+    eduBattle = new EduBattle({
+      subject: eduSettings.subject,
+      grade: eduSettings.grade,
+      zombieSpeedMul: eduSettings.zombieSpeedMul,
+      plantPowerMul: eduSettings.plantPowerMul,
+    });
+    eduBattle.start(game);
+    document.querySelector('.page')?.classList.add('edu-battle-mode');
+    introShown = false;
+    await mountGame();
+    $('footer').innerHTML = '玩家1答题种植物 · 玩家2答题召唤僵尸 <span><kbd>Esc</kbd> 暂停</span>';
+    renderBattleHud();
+  } finally {
+    eduStarting = false;
+  }
+}
+
+function eduBattleReportPanel(battle: EduBattle = eduBattle!) {
+  if (!battle) return;
+  clearEduBattleHud();
+  if (!eduGameRecorded) {
+    eduGameRecorded = true;
+    markEduGameCompleted();
+    updateAdventureEntry();
+  }
+  const rep = battle.report();
+  const { p1, p2 } = rep;
+  panel(`<span class="kicker">双人对战 · 对局报告</span><h2>${rep.winner === 'p1' ? '玩家1（植物方）获胜！' : '玩家2（僵尸方）获胜！'}</h2>
+    <p>${eduSubjectName(rep.subject)} · ${rep.grade} 年级 · 时长 ${Math.floor(rep.duration / 60)} 分 ${rep.duration % 60} 秒 · 植物基地剩余 ${rep.baseHp} / ${BATTLE_RULES.baseHp}</p>
+    <div class="edu-table-wrap edu-battle-report"><table class="edu-table"><thead><tr><th></th><th>玩家1 · 植物方</th><th>玩家2 · 僵尸方</th></tr></thead><tbody>
+      <tr><td>得分</td><td>${p1.score}</td><td>${p2.score}</td></tr>
+      <tr><td>答题数</td><td>${p1.total}</td><td>${p2.total}</td></tr>
+      <tr><td>正确率</td><td>${p1.acc}%</td><td>${p2.acc}%</td></tr>
+      <tr><td>平均答题用时</td><td>${p1.avgT} 秒</td><td>${p2.avgT} 秒</td></tr>
+      <tr><td>召唤单位</td><td>${p1.summons} 株植物</td><td>${p2.summons} 只僵尸</td></tr>
+    </tbody></table></div>
+    <div class="edu-actions"><button id="edu-battle-again" class="wood-button large">再来一局</button><button class="text-button back-menu">返回主菜单</button></div>`, 'paper-panel wide-panel edu-panel edu-report edu-battle-report-panel picker-panel');
+  $<HTMLButtonElement>('#edu-battle-again').onclick = () => { void startEduBattle(); };
+}
+
 function eduReportPanel(won: boolean) {
   if (!eduGameRecorded) {
     eduGameRecorded = true;
@@ -542,13 +702,18 @@ function eduReportPanel(won: boolean) {
 }
 
 function restartBattle() {
-  if (eduMode) { void startEduGame(); return; }
+  if (eduMode) {
+    if (eduBattle) void startEduBattle();
+    else void startEduGame();
+    return;
+  }
   if (game.isSurvival) clearSurvival(game.survivalScene, game.scenario);
   setLevel(game.level, game.scenario, game.survivalScene);
 }
 
 function setLevel(level: LevelId, scenario: Game['scenario'] = 'adventure', survivalScene: SurvivalScene = 'day') {
   clearPlacementFeedback();
+  clearEduBattle();
   eduMode = false; closeEduQuiz();
   game = new Game(level, Date.now(), scenario, survivalScene, scenario === 'adventure' ? profile.rules() : null);
   introShown=false;
@@ -716,7 +881,11 @@ function phasePanel() {
     panel(`<span class="kicker">${game.config.title} · 第 ${game.survivalStage + 1} 轮完成</span><h2>已守住 ${game.survivalFlags} 面旗帜！</h2><p>下一轮保留上轮所选卡片，可直接开战，也可以调整阵容。<br/>场上植物、剩余阳光、卡片冷却和割草机状态保留。</p><div class="facts">累计击败 ${game.kills} 只僵尸 · 剩余 ${game.sun} 阳光</div><button id="repick" class="wood-button large">继续守护 · 查看阵容</button><button class="text-button back-menu">保存退出</button>`);
     $('#repick').onclick = () => { game.nextSurvivalStage(); clock.reset(); messageUntil = 0; updateHud(); };
   } else if (eduMode && (game.phase === 'won' || game.phase === 'lost')) {
-    eduReportPanel(game.phase === 'won');
+    if (eduBattle) {
+      if (!eduBattleReported) { eduBattleReported = true; eduBattleReportPanel(eduBattle); }
+    } else {
+      eduReportPanel(game.phase === 'won');
+    }
   } else if (game.phase === 'won' && game.isSurvival) {
     panel(`<span class="kicker">${game.config.title}</span><img class="reward-image" src="${asset('trophy.png')}" alt="生存挑战奖杯"/><h2>生存挑战完成！</h2><p>已守住 ${game.survivalGoal} 面旗帜，完成全部五轮。</p><div class="facts">击败 ${game.kills} 只僵尸 · 使用 ${game.planted} 张植物卡</div><button id="survival-again" class="wood-button large">再次挑战</button><button class="text-button back-menu">返回主菜单</button>`, 'paper-panel reward-panel');
     $('#survival-again').onclick = () => setLevel(game.level, game.scenario, game.survivalScene);
@@ -771,7 +940,7 @@ function updateHud() {
     else if (game.selected) advice = `把${PLANTS[game.selected].name}种在草地上`;
   }
   advice=tutorialHint(game)||(game.cannonTarget!==null?'点击目标发射 · 触屏可按住滑动瞄准':advice);
-  if (eduMode && game.phase === 'playing' && !isEduQuizOpen()) {
+  if (eduMode && !eduBattle && game.phase === 'playing' && !isEduQuizOpen()) {
     const status = `连击×${eduSession.streak} · 正确率${eduSession.accuracy}%`;
     advice = advice ? `${advice} · ${status}` : `教育·${eduSubjectName(eduSettings.subject)}${eduSettings.grade}年级 · ${status}`;
   }
@@ -805,7 +974,8 @@ $('#adventure').onclick = () => {
   adventureUnlockPanel(state);
 };
 $('#shop').onclick = () => shopPanel(closeMenuPanel);
-$('#edu').onclick = eduPanel;
+$('#edu').onclick = () => eduPanel('solo');
+$('#duel').onclick = () => eduPanel('battle');
 function survivalPicker(mode: SurvivalMode) {
   const goal = mode === 'survival-normal' ? 5 : 10;
   const waves = mode === 'survival-normal' ? 10 : 20;
@@ -964,7 +1134,7 @@ async function ensureScene() {
     };
     bindBattlePointer(canvas, {
       point,
-      enabled: () => screen === 'battle' && game.phase === 'playing' && !isEduQuizOpen(),
+      enabled: () => screen === 'battle' && game.phase === 'playing' && !isEduQuizOpen() && !eduBattle,
       action: () => game.selected || game.digging || game.cannonTarget !== null ? `${game.selected}:${game.selectedPacket}:${game.selectedDrop}:${game.digging}:${game.cannonTarget}` : null,
       collecting: (x,y) => game.suns.some(sun=>Math.hypot(sun.x-x,sun.y-y)<=35) || game.coins.some(coin=>Math.hypot(coin.x-x,coin.y-y)<=22),
       preview: pointer => scene.setPointer(pointer), operate,
@@ -972,6 +1142,11 @@ async function ensureScene() {
     canvas.addEventListener('contextmenu', event => { event.preventDefault(); clearPlacementFeedback(); game.cancelSelection(); updateHud(); });
     scene.app.ticker.add(ticker => {
       if (screen === 'battle' && !isEduQuizOpen()) clock.advance(game, ticker.deltaMS, () => scene.captureMovement());
+      if (eduBattle && screen === 'battle') {
+        const changed = eduBattle.update(game);
+        if (changed) renderBattleHud();
+        updateBattleHudLive();
+      }
       for (const event of game.drainEvents()) {
         if (event.kind !== 'wave' || game.wave === game.config.waveCount) audio.play(event.kind);
         scene.event(event);

@@ -31,7 +31,7 @@ for (const [scene, hash] of Object.entries({
   assert.deepEqual([bankedMoney,tutorial,tutorialFinished,davePicks,campaign,imitaterTarget,cannonTarget,rake],[0,'off',false,[],null,null,null,null]);
   const {imitater,...oldCooldowns}=cooldowns;assert.equal(imitater,0);
   const originalState=game.snapshot() as Record<string,unknown>;
-  for(const key of ['wintermelonCooldown','upgradeCooldowns','stormFlash','bankedMoney','tutorial','tutorialFinished','davePicks','firstCoinDropped','campaign','imitaterTarget','cannonTarget','rake','attackBuffIn','attackLockIn','zombieSpeedMul','plantPowerMul'])delete originalState[key];
+  for(const key of ['wintermelonCooldown','upgradeCooldowns','stormFlash','bankedMoney','tutorial','tutorialFinished','davePicks','firstCoinDropped','campaign','imitaterTarget','cannonTarget','rake','attackBuffIn','attackLockIn','zombieSpeedMul','plantPowerMul','duel','duelBaseHp'])delete originalState[key];
   originalState.cooldowns=oldCooldowns;
   assert.equal(createHash('sha256').update(JSON.stringify(originalState)).digest('hex'),hash);
 });

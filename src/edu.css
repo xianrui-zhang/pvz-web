@@ -210,3 +210,56 @@
   .teacher-row b{font-size:12px}.teacher-row small{font-size:9px}
   .teacher-row .wood-button.large{font-size:11px;height:34px;min-width:68px}
 }
+
+/* Two-player duel overlay and menu entry. */
+.mode-duel strong{color:#ffd8a8}
+.page.edu-battle-mode .seed-bank,
+.page.edu-battle-mode #shovel,
+.page.edu-battle-mode .wave-hud,
+.page.edu-battle-mode .auto-sun,
+.page.edu-battle-mode .level-caption,
+.page.edu-battle-mode .advice{display:none!important}
+.edu-battle-hud{position:absolute;inset:0;z-index:56;pointer-events:none;display:flex;flex-direction:column;gap:.45cqw;padding:.7cqw}
+.edu-battle-top{pointer-events:none;align-self:center;display:flex;align-items:center;gap:1.1cqw;padding:.3cqw 1.3cqw;border:.16cqw solid #d3a45f;border-radius:999px;background:#142016eb;color:#f6e8bd;font-size:1.25cqw;box-shadow:0 .25cqw .7cqw #0008;white-space:nowrap}
+.edu-battle-timer{font-weight:900;font-size:1.55cqw;color:#fff0a8;min-width:4.6cqw;text-align:center;letter-spacing:.08cqw}
+.edu-battle-base b{color:#ffcf7a;font-size:1.5cqw}
+.edu-battle-hint{color:#cfd9b2;font-size:1.05cqw}
+.edu-battle-panels{flex:1;min-height:0;display:flex;justify-content:space-between;align-items:flex-start;gap:1cqw;padding:0 .2cqw}
+.edu-battle-panel{pointer-events:auto;width:min(30%,29cqw);max-height:100%;overflow-y:auto;padding:.8cqw .9cqw;border:.22cqw solid #85552a;border-radius:.7cqw;background:linear-gradient(#4b301bee,#2b1a10ee);box-shadow:0 0 0 .13cqw #d3a86499,0 .5cqw 1.2cqw #0009;color:#f4e9c9;text-align:left}
+.edu-battle-panel.p1{border-color:#6e9f45}
+.edu-battle-panel.p2{border-color:#b26b4d}
+.edu-battle-panel-head{display:flex;justify-content:space-between;align-items:center;gap:.5cqw;margin-bottom:.3cqw}
+.edu-battle-panel-head b{font-size:1.35cqw;color:#ffe9a8}
+.edu-battle-meta{display:flex;gap:.65cqw;font-size:1.05cqw;color:#e6d3a4;white-space:nowrap}
+.edu-battle-meta strong{color:#fff3b0}
+.edu-battle-status{font-size:1.05cqw;color:#cfe0a0;min-height:1.45em;margin-bottom:.25cqw;line-height:1.35}
+.edu-battle-question{font-size:1.3cqw;line-height:1.35;font-weight:bold;color:#fff7d0;min-height:2.5em}
+.edu-battle-question small{display:block;font-size:.98cqw;font-weight:normal;color:#d9c592;margin-top:.15cqw}
+.edu-battle-empty{font-weight:normal;color:#d7c79c}
+.edu-battle-options{display:grid;grid-template-columns:1fr;gap:.35cqw;margin-top:.45cqw}
+.edu-battle-option{padding:.5cqw .7cqw;border:.16cqw solid #2c1d0d;border-radius:.42cqw;background:linear-gradient(#8f6a38,#5c3c1c);color:#fff3c6;font-size:1.15cqw;font-weight:bold;text-align:center;min-height:2.6cqw;cursor:pointer;touch-action:manipulation}
+.edu-battle-option:hover{filter:brightness(1.12)}
+.edu-battle-message{min-height:1.35em;margin-top:.35cqw;font-size:1cqw;line-height:1.35;color:#e6d3a4}
+.edu-battle-message.ok{color:#c9ee93}.edu-battle-message.no{color:#ffb7a0}.edu-battle-message.info{color:#f4dfa0}
+.edu-battle-report{margin:1.2cqw 0;max-height:42cqw}
+.edu-battle-report .edu-table td,.edu-battle-report .edu-table th{font-size:1.25cqw;padding:.6cqw .8cqw}
+.mode-button.mode-duel img{filter:drop-shadow(0 .2cqw .2cqw #1b241c)}
+@media (orientation:landscape) and (max-height:600px) and (pointer:coarse){
+  .page.in-battle.edu-battle-mode .game-frame #canvas-host{left:0;width:calc(100% - var(--action-rail))}
+  .page.in-battle.edu-battle-mode .game-frame .edu-battle-hud{left:0;right:calc(var(--action-rail, 0px) + 6px);padding:4px 6px;gap:4px}
+  .edu-battle-top{gap:8px;padding:3px 10px;font-size:11px;border-width:1px}
+  .edu-battle-timer{font-size:13px;min-width:38px}
+  .edu-battle-base b{font-size:12px}
+  .edu-battle-hint{display:none}
+  .edu-battle-panel{width:31%;padding:5px 6px;border-width:2px;border-radius:8px;max-height:100%}
+  .edu-battle-panel-head{gap:4px;margin-bottom:2px}
+  .edu-battle-panel-head b{font-size:11px}
+  .edu-battle-meta{font-size:9px;gap:4px}
+  .edu-battle-status{font-size:9px;min-height:1.3em;margin-bottom:2px}
+  .edu-battle-question{font-size:12px;min-height:2em}
+  .edu-battle-question small{font-size:9px}
+  .edu-battle-options{gap:3px;margin-top:4px}
+  .edu-battle-option{font-size:11px;padding:4px 5px;min-height:28px;border-width:1px;border-radius:5px}
+  .edu-battle-message{font-size:9px;margin-top:3px;min-height:1.2em}
+  .edu-battle-report .edu-table td,.edu-battle-report .edu-table th{font-size:10px;padding:4px 6px}
+}
