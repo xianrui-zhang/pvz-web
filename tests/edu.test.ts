@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game, type Zombie } from '../src/game/model';
-import { questionEngine } from '../src/edu/questions';
+import { questionEngine, statStore } from '../src/edu/questions';
 import { EDU_RULES, EduSession, DEFAULT_EDU_SETTINGS } from '../src/edu/session';
 import { EDU_BASE_LEVEL, eduLevelConfig } from '../src/edu/config';
 import { PlayerProfile } from '../src/platform/profile';
@@ -189,4 +189,31 @@ test('education shop purchases can ignore adventure level gates', () => {
   assert.equal(profile.buy('rake', false, true), true);
   assert.equal(profile.data.money, 300);
   assert.equal(profile.data.purchases.rake, 3);
+});
+
+test('wrong book records full questions, dedupes and clears mastered ones', async () => {
+  await statStore.clear();
+  const q = questionEngine.toChoice(questionEngine.gen('math', 4));
+  statStore.record(q, false, 2.5, 'solo');
+  statStore.record(q, false, 1.5, 'solo');
+  const wrong = statStore.wrongQuestions();
+  assert.equal(wrong.length, 1);
+  assert.equal(wrong[0].text, q.text.slice(0, 60));
+  assert.equal(wrong[0].answer, q.answer);
+  assert.deepEqual(wrong[0].options, q.options);
+  assert.equal(wrong[0].kp, q.kp);
+
+  statStore.masterWrong(q.text);
+  assert.equal(statStore.wrongQuestions().length, 0);
+  statStore.record(q, true, 1, 'drill');
+  assert.equal(statStore.wrongQuestions().length, 0);
+  await statStore.clear();
+});
+
+test('question engine can target a specific knowledge point', () => {
+  for (const kp of ['拼音标注', '英译中', '运算律·乘法分配律', '线与角·角度计算']) {
+    const subject = kp.startsWith('拼音') ? 'pinyin' : kp.startsWith('英') ? 'english' : 'math';
+    const q = questionEngine.gen(subject as 'pinyin' | 'english' | 'math', 4, kp);
+    assert.equal(q.kp, kp);
+  }
 });

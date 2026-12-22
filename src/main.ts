@@ -30,7 +30,7 @@ import { GameMusic, battleMusic } from './platform/music';
 import { clearSurvival, loadSurvival, saveSurvival, completeLevel, allLevelsEnabled, setAllLevelsEnabled } from './platform/storage';
 
 import { ACHIEVEMENTS, Achievements } from './platform/achievements';
-import { questionEngine, statStore, type EduSubject } from './edu/questions';
+import { questionEngine, statStore, type EduSubject, type Question } from './edu/questions';
 import { BANK_TEMPLATE } from './edu/banks';
 import { DEFAULT_EDU_SETTINGS, EduSession, type EduSettings } from './edu/session';
 import { EDU_BASE_LEVEL, eduLevelConfig } from './edu/config';
@@ -78,7 +78,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
   </div>
   <div id="menu" class="main-menu">
     <img class="game-logo" src="${asset('logo.png')}" alt="Plants vs. Zombies"/>
-    <div class="garden-sign"><span>欢迎回到</span><b>疯狂戴夫的庭院</b></div>
+    <div class="garden-sign"><span>欢迎回到</span><b>苒苒妞的庭院</b></div>
     <div class="garden-defenders" aria-hidden="true"><img class="defender-sunflower" src="${asset('sunflower.png')}" alt=""/><img class="defender-pea" src="${asset('peashooter.png')}" alt=""/><img class="defender-wallnut" src="${asset('wallnut.png')}" alt=""/></div>
     <nav class="menu-modes" aria-label="游戏模式">
       <button id="edu" class="mode-button mode-edu"><img src="${asset('sunflower.png')}" alt=""/><span><strong>教育模式</strong><small>答题种植物 · 学习统计</small></span></button>
@@ -86,7 +86,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
       <button id="endless" class="mode-button mode-endless" disabled aria-disabled="true"><span class="menu-trophy" aria-hidden="true"></span><span><strong>生存模式</strong><small>普通 · 困难 · 无尽挑战</small></span></button>
     </nav>
     <button id="almanac" class="almanac-menu"><img src="${asset('seed-packet.png')}" alt=""/><img class="almanac-portrait" src="${asset('peashooter.png')}" alt=""/><span>庭院图鉴<small>植物与僵尸 · 知己知彼</small></span></button>
-    <div class="menu-tools"><button id="shop" class="wood-button">戴夫商店</button><button id="achievements" class="wood-button">成就</button><button id="settings" class="wood-button">设置</button><button id="help" class="wood-button">帮助</button></div>
+    <div class="menu-tools"><button id="shop" class="wood-button">苒苒妞商店</button><button id="achievements" class="wood-button">成就</button><button id="settings" class="wood-button">设置</button><button id="help" class="wood-button">帮助</button></div>
     <span class="version-switch version-switch-disabled" aria-disabled="true" title="暂未开放">植物大战僵尸 2 · 前往埃及 ↗</span>
     <span class="garden-note">点击屏幕开启音乐</span>
   </div>
@@ -209,7 +209,7 @@ function showDialogue(start: number, complete: () => void) {
     const line=DIALOGUE[String(index)];
     const text=line.text.replaceAll('{PLAYER_NAME}','邻居').replaceAll('{MONEY}',`$${profile.data.money}`).replaceAll('{UPGRADE_COST}',`$${profile.price('slots')}`);
     const offer=index===1503||index===1553;
-    panel(`<img class="dave-portrait" src="${asset('crazy-dave.webp')}" alt="疯狂戴夫"/><div class="dave-speech"><h2>疯狂戴夫</h2><p id="dave-line"></p>${offer?'<button id="offer-buy" class="wood-button">购买卡槽</button><button id="offer-no" class="wood-button">下次再说</button>':'<button id="dialogue-next" class="wood-button">继续 ▶</button>'}</div>`, 'dave-dialogue');
+    panel(`<img class="dave-portrait" src="${asset('crazy-dave.webp')}" alt="苒苒妞"/><div class="dave-speech"><h2>苒苒妞</h2><p id="dave-line"></p>${offer?'<button id="offer-buy" class="wood-button">购买卡槽</button><button id="offer-no" class="wood-button">下次再说</button>':'<button id="dialogue-next" class="wood-button">继续 ▶</button>'}</div>`, 'dave-dialogue');
     $('#dave-line').textContent=text;
     const next=()=>{
       dialogueAdvance=null;
@@ -232,7 +232,7 @@ function shopPanel(close: () => void, education = false) {
   if(!education&&profile.data.tacoPending){showDialogue(601,()=>shopPanel(close));return;}
   let page=0;
   const render=()=>{
-    panel(`<header class="shop-heading"><h2>疯狂戴夫的小商店</h2><b>金币 $${profile.data.money.toLocaleString()}</b></header><p class="shop-message">${education?'教育模式商店已开放，答题对局中获得的金币可购买道具。':profile.storeOpen?'欢迎光临！点击商品查看说明，再决定购买。':'完成 3–4、取得车钥匙后，商店正式营业。'}</p><div class="shop-shelves">${SHOP.slice(page*8,page*8+8).map(item=>{const sold=profile.soldOut(item.id), unlocked=education||profile.available(item.id);return `<button class="shop-item" data-shop="${item.id}" ${!unlocked||sold?'disabled':''}><img loading="lazy" src="${asset(item.icon+'.webp')}" alt=""/><strong>${item.id==='slots'?`${Math.min(10,7+profile.data.purchases.slots)} 格种子卡槽`:item.name}</strong><span>${sold?'已购买':!unlocked?item.level===51?'通关冒险后开放':`${LEVELS[item.level as LevelId].label} 开放`:`$${profile.price(item.id).toLocaleString()}`}</span></button>`;}).join('')}</div><div id="shop-detail" class="shop-detail">${education?'购买后会存入庭院进度；冒险模式可用，教育模式中可用的道具会自动生效。':profile.storeOpen?'种好植物、守住庭院，把赚到的金币花在需要的装备上。':'可以先在冒险中收集金币。'}</div><footer class="shop-footer"><button id="shop-page" class="wood-button">${page===0?'下一页 ▶':'◀ 上一页'}</button><button id="shop-close" class="wood-button">返回</button></footer>`, 'shop-panel');
+    panel(`<header class="shop-heading"><h2>苒苒妞的小商店</h2><b>金币 $${profile.data.money.toLocaleString()}</b></header><p class="shop-message">${education?'教育模式商店已开放，答题对局中获得的金币可购买道具。':profile.storeOpen?'欢迎光临！点击商品查看说明，再决定购买。':'完成 3–4、取得车钥匙后，商店正式营业。'}</p><div class="shop-shelves">${SHOP.slice(page*8,page*8+8).map(item=>{const sold=profile.soldOut(item.id), unlocked=education||profile.available(item.id);return `<button class="shop-item" data-shop="${item.id}" ${!unlocked||sold?'disabled':''}><img loading="lazy" src="${asset(item.icon+'.webp')}" alt=""/><strong>${item.id==='slots'?`${Math.min(10,7+profile.data.purchases.slots)} 格种子卡槽`:item.name}</strong><span>${sold?'已购买':!unlocked?item.level===51?'通关冒险后开放':`${LEVELS[item.level as LevelId].label} 开放`:`$${profile.price(item.id).toLocaleString()}`}</span></button>`;}).join('')}</div><div id="shop-detail" class="shop-detail">${education?'购买后会存入庭院进度；冒险模式可用，教育模式中可用的道具会自动生效。':profile.storeOpen?'种好植物、守住庭院，把赚到的金币花在需要的装备上。':'可以先在冒险中收集金币。'}</div><footer class="shop-footer"><button id="shop-page" class="wood-button">${page===0?'下一页 ▶':'◀ 上一页'}</button><button id="shop-close" class="wood-button">返回</button></footer>`, 'shop-panel');
     $('#shop-close').onclick=close;
     $('#shop-page').onclick=()=>{page=1-page;render();};
     document.querySelectorAll<HTMLButtonElement>('[data-shop]').forEach(button=>button.onclick=()=>{
@@ -328,10 +328,10 @@ function eduPanel(mode: EduSettings['mode'] = eduSettings.mode) {
       <div class="edu-row"><span class="edu-label">僵尸速度</span>${seg('zombieSpeedMul', [['0.8', '慢'], ['1', '标准'], ['1.35', '快']])}</div>
       <div class="edu-row"><span class="edu-label">植物攻击力</span>${seg('plantPowerMul', [['0.8', '弱'], ['1', '标准'], ['1.3', '强']])}</div>
     </div>
-    <div class="edu-rules" id="edu-solo-rules"><b>玩法规则 · 单人生存</b>种植前答题：答对才能种下植物（无额外奖励），答错该植物冷却 3 秒 · 大波僵尸来袭前答题：答对植物攻击提升 20 秒，答错停火 8 秒 · 正确率越高僵尸越快，答错较多会略微减速（最多上下浮动 15%） · 击败僵尸有概率掉落金币，可在戴夫商店购买道具</div>
+    <div class="edu-rules" id="edu-solo-rules"><b>玩法规则 · 单人生存</b>种植前答题：答对才能种下植物（无额外奖励），答错该植物冷却 3 秒 · 大波僵尸来袭前答题：答对植物攻击提升 20 秒，答错停火 8 秒 · 正确率越高僵尸越快，答错较多会略微减速（最多上下浮动 15%） · 击败僵尸有概率掉落金币，可在苒苒妞商店购买道具</div>
     <div class="edu-rules" id="edu-battle-rules" hidden><b>玩法规则 · 双人对战</b>玩家1（植物方）与玩家2（僵尸方）同屏分区答题，每 7 秒同题竞速 · 先答对者获得 10 秒战场优势（己方单位强化 30%）并锁定对手 3 秒 · 答对自动召唤单位：植物方 2 连击双发射手、4 连击机枪射手；僵尸方 3 连击路障僵尸、5 连击铁桶僵尸 · 答错锁定 5 秒，未答 20 秒自动换题 · 倒计时 180 秒，基地 5 血，结束时基地有血则植物方胜 · 击败的僵尸有概率掉落金币</div>
     <p id="edu-summary" class="edu-summary">正在读取学习记录…</p>
-    <div class="edu-actions"><button id="edu-start" class="wood-button large">开始教育模式</button><button id="edu-stats" class="wood-button">学习统计</button><button id="edu-bank" class="wood-button">题库管理</button><button id="edu-shop" class="wood-button">戴夫商店</button><button class="text-button back-menu">返回主菜单</button></div>`,
+    <div class="edu-actions"><button id="edu-start" class="wood-button large">开始教育模式</button><button id="edu-stats" class="wood-button">学习统计</button><button id="edu-bank" class="wood-button">题库管理</button><button id="edu-shop" class="wood-button">苒苒妞商店</button><button class="text-button back-menu">返回主菜单</button></div>`,
     'paper-panel wide-panel edu-panel picker-panel');
   const refresh = () => {
     document.querySelectorAll<HTMLElement>('[data-edu-seg]').forEach(group => {
@@ -448,6 +448,7 @@ async function eduStatsPanel() {
   await statStore.whenReady();
   if (!document.getElementById('edu-stats-back')) return;
   const rep = statStore.report();
+  const wrong = statStore.wrongQuestions();
   const stat = (value: string | number, label: string) => `<div class="edu-stat"><b>${value}</b><span>${label}</span></div>`;
   const maxDay = Math.max(1, ...rep.days.map(day => day.total));
   const fmtTime = (ts: number) => {
@@ -463,22 +464,80 @@ async function eduStatsPanel() {
       return `<div class="edu-subj"><div><b>${eduSubjectName(subject)}</b><span>${v.total ? v.acc + '%' : '暂无数据'}</span></div><i><em style="width:${v.total ? v.acc : 0}%"></em></i><small>答题 ${v.total} 次${v.total ? ` · 正确 ${v.right} 次 · 平均 ${v.avgT} 秒` : ''}</small></div>`;
     }).join('')}</div>
     <div class="edu-days">${rep.days.map(day => `<div class="edu-day"><span>${day.total || ''}</span><i style="height:${day.total ? Math.max(6, Math.round(day.total / maxDay * 46)) : 2}px"></i><b>${day.label}</b></div>`).join('')}</div>
-    <p class="edu-weak"><b>${rep.weak.length ? '薄弱知识点（正确率低于 70%）' : '暂无明显薄弱知识点'}</b>${rep.weak.length ? '：' + rep.weak.map(w => `<span>${eduEscape(w.kp)}（${w.acc}%，${w.total} 题）</span>`).join('') : '，继续加油！'}</p>
+    <p class="edu-weak"><b>${rep.weak.length ? '薄弱知识点（正确率低于 70%）· 点击即练' : '暂无明显薄弱知识点'}</b>${rep.weak.length ? '：' + rep.weak.map(w => `<button type="button" class="edu-weak-tag" data-kp="${eduEscape(w.kp)}">${eduEscape(w.kp)}（${w.acc}%，${w.total} 题）</button>`).join('') : '，继续加油！'}</p>
     <p class="edu-summary">模式累计：${modeText}${gradeText ? ` · 年级累计：${gradeText}` : ''}</p>
     <h3 class="edu-h">知识点明细</h3>
     <div class="edu-table-wrap"><table class="edu-table"><thead><tr><th>知识点</th><th>答题数</th><th>正确率</th><th>平均用时</th></tr></thead><tbody>${rep.kps.map(k => `<tr><td>${eduEscape(k.kp)}</td><td>${k.total}</td><td class="${k.acc >= 80 ? 'edu-good' : k.acc >= 60 ? 'edu-mid' : 'edu-low'}">${k.acc}%</td><td>${k.avgT} 秒</td></tr>`).join('')}</tbody></table></div>
     <h3 class="edu-h">最近答题记录（最近 30 条）</h3>
     <div class="edu-recent">${rep.recent.map(r => `<div class="edu-recent-item"><span>${fmtTime(r.time)}</span><b>${eduSubjectName(r.subject as EduSubject)}</b><span>${eduEscape(r.kp)}</span><em class="${r.correct ? 'edu-good' : 'edu-low'}">${r.correct ? '正确' : '错误'}</em><span>${r.t} 秒</span><span>${r.mode === 'battle' ? '对战' : '单人'}</span></div>`).join('')}</div>
-    <p class="edu-summary">存储方式：${rep.storage} · 记录只保存在当前浏览器</p>` : '<p class="edu-summary">还没有答题记录，快去玩一局教育模式吧！答题数据会保存在本机浏览器中。</p>'}
-    <div class="edu-actions"><button id="edu-stats-clear" class="wood-button" ${rep.total ? '' : 'disabled'}>清空统计数据</button><button class="text-button" id="edu-stats-back2">返回</button></div>`,
+    ` : '<p class="edu-summary">还没有答题记录，快去玩一局教育模式吧！</p>'}
+    <div class="edu-actions"><button id="edu-wrong-book" class="wood-button" ${wrong.length ? '' : 'disabled'}>错题本（${wrong.length}）</button><button id="edu-weak-drill" class="wood-button" ${rep.weak.length ? '' : 'disabled'}>薄弱知识点训练</button><button id="edu-stats-clear" class="wood-button" ${rep.total ? '' : 'disabled'}>清空统计数据</button><button class="text-button" id="edu-stats-back2">返回</button></div>`,
     'paper-panel wide-panel edu-panel stats-panel picker-panel');
   $<HTMLButtonElement>('#edu-stats-back').onclick = () => eduPanel();
   $<HTMLButtonElement>('#edu-stats-back2').onclick = () => eduPanel();
+  $<HTMLButtonElement>('#edu-wrong-book').onclick = () => eduWrongPanel();
+  $<HTMLButtonElement>('#edu-weak-drill').onclick = () => { void eduDrillPanel('weak'); };
+  document.querySelectorAll<HTMLButtonElement>('.edu-weak-tag').forEach(button => {
+    button.onclick = () => { void eduDrillPanel('weak', button.dataset.kp); };
+  });
   $<HTMLButtonElement>('#edu-stats-clear').onclick = async () => {
     if (!window.confirm('确定清空所有学习统计数据吗？')) return;
     await statStore.clear();
     await eduStatsPanel();
   };
+}
+
+function eduWrongPanel() {
+  const wrong = statStore.wrongQuestions();
+  panel(`<header class="picker-header"><div><h2>错题本</h2><small>最近 ${wrong.length} 道错题 · 答对移出错题本</small></div><button id="edu-wrong-back" class="wood-button">返回统计</button></header>
+    ${wrong.length ? `<div class="edu-recent edu-wrong-list">${wrong.map(q => `<div class="edu-recent-item"><span>${eduEscape(q.kp)}</span><span>${eduEscape(q.text)}</span><em class="edu-good">${eduEscape(q.answer)}</em><button type="button" class="edu-wrong-redo" data-text="${eduEscape(q.text)}">重做</button></div>`).join('')}</div>` : '<p class="edu-summary">还没有错题，继续保持！</p>'}
+    <div class="edu-actions"><button id="edu-wrong-drill" class="wood-button large" ${wrong.length ? '' : 'disabled'}>开始错题训练（10 题）</button><button class="text-button" id="edu-wrong-back2">返回统计</button></div>`,
+    'paper-panel wide-panel edu-panel edu-wrong-panel picker-panel');
+  $<HTMLButtonElement>('#edu-wrong-back').onclick = () => { void eduStatsPanel(); };
+  $<HTMLButtonElement>('#edu-wrong-back2').onclick = () => { void eduStatsPanel(); };
+  $<HTMLButtonElement>('#edu-wrong-drill').onclick = () => { void eduDrillPanel('wrong'); };
+  document.querySelectorAll<HTMLButtonElement>('.edu-wrong-redo').forEach(button => {
+    button.onclick = () => { void eduDrillPanel('wrong', undefined, button.dataset.text!); };
+  });
+}
+
+async function eduDrillPanel(kind: 'wrong' | 'weak', kp?: string, singleText?: string) {
+  const rep = statStore.report();
+  let queue: Question[];
+  if (singleText) queue = statStore.wrongQuestions().filter(q => q.text === singleText);
+  else if (kind === 'wrong') queue = statStore.wrongQuestions(10);
+  else {
+    const kps = kp ? [kp] : rep.weak.flatMap(w => Array.from({ length: Math.max(1, 100 - w.acc) }, () => w.kp));
+    const all = statStore.all();
+    queue = Array.from({ length: 10 }, () => {
+      const target = kps[Math.floor(Math.random() * kps.length)];
+      const rec = all.find(r => r.kp === target);
+      const subject = (rec?.subject as EduSubject) || eduSettings.subject;
+      const grade = rec?.grade || eduSettings.grade;
+      questionEngine.config.subject = subject;
+      questionEngine.config.grade = grade;
+      return questionEngine.gen(subject, grade, target);
+    });
+  }
+  if (!queue.length) return;
+  const title = kind === 'wrong' ? '错题重做' : kp ? `薄弱训练 · ${kp}` : '薄弱知识点训练';
+  let right = 0, timeSum = 0;
+  for (let i = 0; i < queue.length; i++) {
+    const q = queue[i];
+    const result = await askEduQuiz($('#game-frame'), `${title} · ${i + 1}/${queue.length}`, q);
+    if (!result) break;
+    statStore.record(q, result.ok, result.seconds, 'drill');
+    if (result.ok) { right++; timeSum += result.seconds; if (kind === 'wrong') statStore.masterWrong(q.text); }
+  }
+  const total = queue.length;
+  const stat = (value: string | number, label: string) => `<div class="edu-stat"><b>${value}</b><span>${label}</span></div>`;
+  panel(`<header class="picker-header"><div><h2>${eduEscape(title)}</h2><small>专项训练完成</small></div><button id="edu-drill-close" class="wood-button">返回统计</button></header>
+    <div class="edu-stat-cards">${stat(total, '本次题数')}${stat(right, '答对')}${stat(Math.round(right / total * 100) + '%', '正确率')}${stat(Math.round(timeSum / total * 10) / 10 + 's', '平均用时')}</div>
+    <div class="edu-actions"><button id="edu-drill-again" class="wood-button large">再来一轮</button><button class="text-button" id="edu-drill-back2">返回统计</button></div>`,
+    'paper-panel wide-panel edu-panel stats-panel picker-panel');
+  $<HTMLButtonElement>('#edu-drill-close').onclick = () => { void eduStatsPanel(); };
+  $<HTMLButtonElement>('#edu-drill-back2').onclick = () => { void eduStatsPanel(); };
+  $<HTMLButtonElement>('#edu-drill-again').onclick = () => { void eduDrillPanel(kind, kp); };
 }
 
 async function startEduGame() {
@@ -761,7 +820,7 @@ function seedChooser() {
       <div class="seed-options">${game.config.seeds.map(kind => `<button class="seed-option" data-choice="${kind}" title="${PLANTS[kind].name} · ${game.plantCost(kind)} 阳光" aria-label="选择${PLANTS[kind].name}" aria-pressed="false">${seedImage(kind, game.plantCost(kind))}</button>`).join('')}${Array.from({ length: Math.max(0, 48 - game.config.seeds.length) }, () => '<span class="seed-silhouette" aria-hidden="true"></span>').join('')}</div>
       <div class="chooser-footer"><button id="clear-seeds" class="text-button">清空选卡</button><span id="choice-count" role="status"></span><button id="start" class="seed-start" disabled>一起摇滚吧！</button></div>
     </section>
-    <aside class="chooser-details"><span class="kicker">${game.isSurvival ? `生存 · ${SURVIVAL_MODE_NAMES[game.scenario as SurvivalMode]} · 第 ${game.survivalStage + 1} 轮` : eduMode ? '教育模式 · 答题守护' : `冒险模式 ${game.config.label}`}</span><h3>${game.config.title}</h3><p>${game.isSurvival ? `已守住 ${game.survivalFlags} 旗 · ${game.sun} 阳光` : SCENE_NAMES[game.config.environment]}</p><div class="chooser-enemies"><h4>${game.isSurvival ? '本轮僵尸' : '本关僵尸'}</h4><p>${enemies.map(kind => ZOMBIE_NAMES[kind]).join(' · ')}</p></div><p class="chooser-tip">${game.isSurvival ? '可携带 6–10 张植物卡' : `可携带 ${game.seedCapacity} 张植物卡${game.repeatAdventure?' · 戴夫指定三张':''}`}<br/>点击上方卡片，再选新卡替换；再点一次放回</p>${game.campaign&&profile.storeOpen?'<button id="chooser-shop" class="wood-button">戴夫商店</button>':''}<div id="plant-detail" class="plant-detail"><h4>了解你的植物</h4><p>悬停或长按卡片查看；点击选入。选满后仍可查看。</p></div></aside>
+    <aside class="chooser-details"><span class="kicker">${game.isSurvival ? `生存 · ${SURVIVAL_MODE_NAMES[game.scenario as SurvivalMode]} · 第 ${game.survivalStage + 1} 轮` : eduMode ? '教育模式 · 答题守护' : `冒险模式 ${game.config.label}`}</span><h3>${game.config.title}</h3><p>${game.isSurvival ? `已守住 ${game.survivalFlags} 旗 · ${game.sun} 阳光` : SCENE_NAMES[game.config.environment]}</p><div class="chooser-enemies"><h4>${game.isSurvival ? '本轮僵尸' : '本关僵尸'}</h4><p>${enemies.map(kind => ZOMBIE_NAMES[kind]).join(' · ')}</p></div><p class="chooser-tip">${game.isSurvival ? '可携带 6–10 张植物卡' : `可携带 ${game.seedCapacity} 张植物卡${game.repeatAdventure?' · 苒苒妞指定三张':''}`}<br/>点击上方卡片，再选新卡替换；再点一次放回</p>${game.campaign&&profile.storeOpen?'<button id="chooser-shop" class="wood-button">苒苒妞商店</button>':''}<div id="plant-detail" class="plant-detail"><h4>了解你的植物</h4><p>悬停或长按卡片查看；点击选入。选满后仍可查看。</p></div></aside>
     <button class="wood-button chooser-back back-menu">${backLabel()}</button>`, 'seed-chooser');
   if(game.campaign&&profile.storeOpen)$('#chooser-shop').onclick=()=>shopPanel(()=>{game.applyPurchases(profile.rules());$('.page').classList.toggle('endless-game',game.seedCapacity>6);phasePanel();});
   overlay.classList.add('chooser-overlay'); $('#battle-hud').classList.add('choosing');
@@ -789,7 +848,7 @@ function seedChooser() {
         // Selected cards are visible immediately and may fly from below the viewport.
         card.querySelectorAll('img').forEach(image => { image.loading = 'eager'; });
         card.disabled=game.davePicks.includes(kind);
-        if (card.disabled) { card.classList.add('dave-picked'); card.title='戴夫为你选择的植物，不能放回'; }
+        if (card.disabled) { card.classList.add('dave-picked'); card.title='苒苒妞为你选择的植物，不能放回'; }
         card.onclick = () => {
           if (replacing === kind) { game.chooseSeed(kind); replacing = null; }
           else replacing = kind;

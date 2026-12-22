@@ -13,6 +13,11 @@ export interface StatRecord {
   time: number;
   mode: string;
   text: string;
+  sub?: string;
+  options?: string[] | null;
+  answer?: string;
+  tip?: string;
+  input?: boolean;
 }
 
 interface KVRow { key: string; value: unknown }

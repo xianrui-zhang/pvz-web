@@ -37,7 +37,11 @@
 .edu-stat span{display:block;margin-top:.25cqw;font-size:1cqw;color:#d9c592}
 .edu-report .edu-stat-cards{grid-template-columns:repeat(5,minmax(0,1fr))}
 .edu-weak{margin:.9cqw 0;font-size:1.2cqw;color:#e9d6a4}
-.edu-weak span{display:inline-block;margin:.2cqw .4cqw;padding:.2cqw .8cqw;border-radius:1cqw;background:#7a3f1a;color:#ffe0ad}
+.edu-weak span,.edu-weak-tag{display:inline-block;margin:.2cqw .4cqw;padding:.2cqw .8cqw;border:0;border-radius:1cqw;background:#7a3f1a;color:#ffe0ad;font-size:inherit}
+.edu-weak-tag:hover{filter:brightness(1.2);box-shadow:0 0 0 .15cqw #e7d066}
+.edu-wrong-list .edu-recent-item{grid-template-columns:11cqw minmax(0,1fr) 7cqw 5cqw}
+.edu-wrong-redo{border:0;border-radius:.4cqw;padding:.25cqw .6cqw;background:#7c5a31;color:#ffe9ad;font-size:1cqw}
+.edu-wrong-redo:hover{filter:brightness(1.2)}
 .edu-subj-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.9cqw;margin:1cqw 0}
 .edu-subj{padding:.9cqw 1.1cqw;border:.2cqw solid #9d7b46;border-radius:.6cqw;background:#2c1b0f99}
 .edu-subj>div{display:flex;justify-content:space-between;font-size:1.35cqw;color:#ffe9ad;margin-bottom:.5cqw}
@@ -151,6 +155,8 @@
   .edu-table th,.edu-table td{padding:4px 6px}
   .edu-recent{max-height:140px;gap:3px;padding:5px}
   .edu-recent-item{grid-template-columns:48px 30px minmax(0,1fr) 28px 32px 28px;gap:4px;font-size:9px;padding:3px 4px}
+  .edu-wrong-list .edu-recent-item{grid-template-columns:70px minmax(0,1fr) 48px 40px}
+  .edu-wrong-redo{font-size:9px;padding:3px 5px}
 }
 
 /* Phone landscape: keep the quiz and education panels compact and touch-friendly. */

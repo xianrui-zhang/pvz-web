@@ -436,12 +436,13 @@ export class QuestionEngine {
     return this._input(`第一小组摘了 ${a} 个桃子，第二小组比第一小组多摘 ${b} 个，两个小组一共摘了多少个？`, '总量与分量', a + (a + b), '', '数量关系·总量与分量');
   }
 
-  gen(subject?: EduSubject, grade?: number): Question {
+  gen(subject?: EduSubject, grade?: number, kp?: string): Question {
     const s = subject || this.config.subject;
     const g = grade || this.config.grade;
-    if (s === 'pinyin') return this._genPinyin(g);
-    if (s === 'english') return this._genEnglish(g);
-    return this._genMath(g);
+    const make = () => s === 'pinyin' ? this._genPinyin(g) : s === 'english' ? this._genEnglish(g) : this._genMath(g);
+    if (!kp) return make();
+    for (let i = 0; i < 60; i++) { const q = make(); if (q.kp === kp) return q; }
+    return make();
   }
 
   toChoice(q: Question): Question {
@@ -550,7 +551,9 @@ export interface StatsReport extends StatCalc {
 
 export class StatStore {
   KEY = 'pvzEduStats';
+  MASTERED_KEY = 'wrongMastered';
   private _list: StatRecord[] = [];
+  private _mastered: string[] = [];
   private _ready: Promise<this> | null = null;
   private _initialized = false;
 
@@ -578,13 +581,14 @@ export class StatStore {
       }
       this._list = (Array.isArray(list) ? list : []).concat(this._list);
       if (this._list.length > 5000) this._list = this._list.slice(-5000);
+      this._mastered = (await localDB.getKV(this.MASTERED_KEY) as string[] | null) || [];
       return this;
     })();
     return this._ready;
   }
   whenReady(): Promise<this> { return this._ready || this.init(); }
 
-  record(q: Pick<Question, 'kp' | 'text'>, correct: boolean, seconds: number, mode?: string): void {
+  record(q: Question, correct: boolean, seconds: number, mode?: string): void {
     try {
       const r: StatRecord = {
         kp: q.kp || '未分类',
@@ -596,10 +600,38 @@ export class StatStore {
         mode: mode || 'solo',
         text: (q.text || '').slice(0, 60),
       };
+      if (!correct) {
+        r.sub = q.sub;
+        r.options = q.options ?? null;
+        r.answer = q.answer;
+        r.tip = q.tip;
+        r.input = q.input;
+      }
       this._list.push(r);
       if (this._list.length > 5000) this._list = this._list.slice(-5000);
       localDB.addStat(r).catch(error => console.warn('统计写入失败（不影响游戏）', error));
     } catch (error) { console.warn('统计记录失败（不影响游戏）', error); }
+  }
+
+  /** Recent unique wrong questions, newest first; mastered ones are excluded. */
+  wrongQuestions(limit = 50): Question[] {
+    const seen = new Set<string>();
+    const out: Question[] = [];
+    for (let i = this._list.length - 1; i >= 0 && out.length < limit; i--) {
+      const r = this._list[i];
+      if (r.correct || !r.answer || this._mastered.includes(r.text)) continue;
+      if (seen.has(r.text)) continue;
+      seen.add(r.text);
+      out.push({ text: r.text, sub: r.sub || '', options: r.options ?? null, answer: r.answer, tip: r.tip || '', kp: r.kp, input: !!r.input });
+    }
+    return out;
+  }
+
+  masterWrong(text: string): void {
+    const key = text.slice(0, 60);
+    if (this._mastered.includes(key)) return;
+    this._mastered.push(key);
+    localDB.setKV(this.MASTERED_KEY, this._mastered).catch(error => console.warn('错题掌握标记写入失败', error));
   }
 
   all(): StatRecord[] { return this._list; }
@@ -674,7 +706,9 @@ export class StatStore {
 
   async clear(): Promise<void> {
     this._list = [];
+    this._mastered = [];
     try { SafeStore.remove(this.KEY); } catch { /* ignore */ }
+    try { await localDB.removeKV(this.MASTERED_KEY); } catch { /* ignore */ }
     try { await localDB.clearStats(); } catch (error) { console.warn('清空统计数据失败', error); }
   }
 }
