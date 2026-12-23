@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      edu-bank:
+        specifier: link:../edu-bank
+        version: link:../edu-bank
       pixi.js:
         specifier: ^8.14.0
         version: 8.22.0

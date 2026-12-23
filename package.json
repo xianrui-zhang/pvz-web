@@ -16,7 +16,7 @@
     "test": "tsx --test tests/*.test.ts",
     "test:pvz2": "pnpm --filter pvz2-web test"
   },
-  "dependencies": { "pixi.js": "^8.14.0" },
+  "dependencies": { "edu-bank": "link:../edu-bank", "pixi.js": "^8.14.0" },
   "devDependencies": {
     "@types/node": "^24.0.0",
     "tsx": "^4.20.0",
