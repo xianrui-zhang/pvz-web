@@ -11,10 +11,11 @@ import { firePeaFrame } from './projectiles';
 import { loadInBatches } from '../platform/load-queue';
 import { BossArt } from './boss';
 import 'pixi.js/prepare';
-import { Application, Assets, Container, Graphics, Rectangle, Sprite, Text, Texture } from 'pixi.js';
+import { Application, Assets, Container, Graphics, ImageSource, Rectangle, Sprite, Text, Texture } from 'pixi.js';
 import { BOARD, cellX, PLANTS, isPool } from '../game/config';
 import { headless, type Game, type GameEvent, type Plant } from '../game/model';
 import { walkingCycleTicks } from '../game/zombie-motion';
+import { loadPersonalization } from '../platform/personalize';
 
 import { animationNames, animationFrame, combatTextureFiles } from './asset-plan';
 
@@ -56,6 +57,7 @@ export class Scene {
   private healthKey = '';
   private hoverKey = '';
   private lawnTextures: Texture[] = [];
+  private customBackground: Texture | null = null;
   private vaseFrames: Texture[] = [];
   private kelpTargets = new Map<number, NonNullable<Plant['kelp']>>();
   private explosions: { x: number; y: number }[] = [];
@@ -135,6 +137,15 @@ export class Scene {
       for (const kind of game.config.seeds) files[kind] = `original/${kind}.webp`;
     }
     await this.prepareTextures(files, progress);
+    // Player-uploaded background (cover-cropped to BOARD aspect at upload time).
+    const { background } = await loadPersonalization();
+    if (background) {
+      const image = new Image();
+      image.src = background;
+      await image.decode();
+      this.customBackground = new Texture({ source: new ImageSource({ resource: image }) });
+      await this.app.renderer.prepare.upload(this.customBackground);
+    }
     if (game.config.mode === 'vase' && this.vaseFrames.length === 0) this.vaseFrames = [0,1].map(i => new Texture({ source:this.textures.vases.source, frame:new Rectangle(i*80,101,80,101) }));
     if (environment === 'fog' && this.fogFrames.length === 0) this.fogFrames = Array.from({length:8}, (_,i) => new Texture({source:this.textures.fogCloud.source,frame:new Rectangle(i*210,0,210,190)}));
     if (environment === 'day' && this.lawnTextures.length === 0) this.lawnTextures = Array.from({length:5}, (_,row) => new Texture({source:this.textures.lawn.source,frame:new Rectangle(this.scenerySourceX,BOARD.top+row*100,800,100)}));
@@ -220,6 +231,7 @@ export class Scene {
     for (const texture of [...this.lawnTextures, ...this.fogFrames, ...this.vaseFrames, ...this.firePeaFrames, ...this.rakeFrames]) texture.destroy();
     this.lawnTextures = []; this.fogFrames = []; this.vaseFrames = []; this.firePeaFrames = []; this.rakeFrames = [];
     this.clips = {}; this.textures = {}; this.textureFiles = [];
+    this.customBackground?.destroy(true); this.customBackground = null;
     await Assets.unload(files);
   }
 
@@ -242,12 +254,19 @@ export class Scene {
 
   setLevel(game: Game) {
     this.clearObjects();
-    const texture = game.boss ? this.textures.bossBackground : game.config.environment === 'day' ? this.textures.yard : this.textures[game.config.environment];
-    // Only the original playable camera is visible. The street is never sampled.
-    const boardTexture = new Texture({ source: texture.source, frame: new Rectangle(this.scenerySourceX, 0, BOARD.width, BOARD.height) });
-    this.sceneryTextures = [boardTexture];
-    this.app.stage.addChild(new Sprite(boardTexture));
-    for (const row of game.config.environment === 'day' ? game.config.rows : []) {
+    if (this.customBackground) {
+      const sprite = new Sprite(this.customBackground);
+      sprite.width = BOARD.width; sprite.height = BOARD.height;
+      this.sceneryTextures = [this.customBackground];
+      this.app.stage.addChild(sprite);
+    } else {
+      const texture = game.boss ? this.textures.bossBackground : game.config.environment === 'day' ? this.textures.yard : this.textures[game.config.environment];
+      // Only the original playable camera is visible. The street is never sampled.
+      const boardTexture = new Texture({ source: texture.source, frame: new Rectangle(this.scenerySourceX, 0, BOARD.width, BOARD.height) });
+      this.sceneryTextures = [boardTexture];
+      this.app.stage.addChild(new Sprite(boardTexture));
+    }
+    for (const row of !this.customBackground && game.config.environment === 'day' ? game.config.rows : []) {
       const lawn = new Sprite(this.lawnTextures[row]);
       lawn.y = BOARD.top + row * 100; this.app.stage.addChild(lawn);
     }

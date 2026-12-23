@@ -37,6 +37,7 @@ import { EDU_BASE_LEVEL, eduLevelConfig } from './edu/config';
 import { BATTLE_RULES, EduBattle, type BattlePlayerId, type BattleResult } from './edu/battle';
 import { EDU_UNLOCK, loadAdventureUnlocked, loadEduGamesCompleted, loadTeacherMode, markEduGameCompleted, resolveEduUnlock, saveAdventureUnlocked, saveTeacherMode, type EduUnlockState } from './edu/progress';
 import { askEduQuiz, closeEduQuiz, isEduQuizOpen } from './edu/quiz';
+import { clearAvatar, clearBackground, fileToDataURL, loadPersonalization, saveAvatar, saveBackground, type Personalization } from './platform/personalize';
 
 const asset = (file: string) => `${import.meta.env.BASE_URL}assets/runtime/hd4/original/${file.replace(/\.png$/, ".webp")}`;
 const isWeChatBrowser = /MicroMessenger/i.test(navigator.userAgent);
@@ -71,7 +72,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
   <div id="battle-hud" hidden>
     <div class="seed-bank"><div id="conveyor-belt"></div><strong id="sun-total">150</strong><div id="seed-cards"></div></div>
     <button id="shovel" class="shovel-button" hidden title="铲除植物（不返还阳光）" aria-label="铲子" aria-pressed="false"><img loading="lazy" src="${asset('shovel.png')}" alt=""/></button>
-    <div class="battle-controls"><label class="auto-sun"><input id="auto-sun" type="checkbox"/><span>自动收集<br class="mobile-hud-break"/>阳光</span></label><button id="speed" class="wood-button" title="切换游戏速度：1× / 2× / 4×" aria-label="游戏速度 1 倍">1×</button><button id="pause" class="wood-button">菜单</button></div>
+    <div class="battle-controls"><img id="player-avatar" class="player-avatar" alt="玩家头像" hidden/><label class="auto-sun"><input id="auto-sun" type="checkbox"/><span>自动收集<br class="mobile-hud-break"/>阳光</span></label><button id="speed" class="wood-button" title="切换游戏速度：1× / 2× / 4×" aria-label="游戏速度 1 倍">1×</button><button id="pause" class="wood-button">菜单</button></div>
     <div id="advice" class="advice" role="status"></div><button id="cancel-action" class="wood-button action-cancel" hidden>取消</button>
     <div class="level-caption" id="level-label"></div>
     <div class="wave-hud"><span id="wave-label"></span><div class="wave-meter"><div id="wave-fill"></div><img loading="lazy" class="meter-flag" src="${asset('meter-flag.png')}" alt="最终波次"/><img loading="lazy" id="meter-head" src="${asset('meter-head.png')}" alt=""/></div></div>
@@ -113,6 +114,13 @@ let achievements = new Achievements(localStorage);
 let profile = new PlayerProfile(localStorage);
 let dialogueAdvance: (() => void) | null = null;
 let introShown = false;
+let personalization: Personalization | null = null;
+function applyAvatar() {
+  const img = $('#player-avatar') as HTMLImageElement;
+  img.hidden = !personalization?.avatar;
+  if (personalization?.avatar) img.src = personalization.avatar;
+}
+loadPersonalization().then(p => { personalization = p; applyAvatar(); });
 let tutorialTarget: string | null = null;
 let achievementToastTimer: ReturnType<typeof setTimeout>;
 const music = new GameMusic(import.meta.env.BASE_URL);
@@ -1119,7 +1127,7 @@ function confirmProgressReset(scope: ProgressReset) {
 }
 function settingsPanel() {
   const teacherMode = loadTeacherMode();
-  panel(`<span class="kicker">庭院设置</span><h2 id="settings-title">准备好出发</h2><div class="settings-controls"><button id="fullscreen" class="wood-button large">${fullscreenLabel()}</button><button id="zombie-health" class="wood-button large">僵尸血条：${showZombieHealth ? '开启' : '关闭'}</button><button id="sound" class="wood-button large">音效：${audio.muted ? '关闭' : '开启'}</button><button id="music" class="wood-button large">背景音乐：${music.enabled ? '开启' : '关闭'}</button><button id="battle-display" class="wood-button large" title="等比保留战场比例；铺满展开草坪，角色保持比例">${battleDisplayLabel()}</button><button id="pwa" class="wood-button large">安装与离线</button><button id="save-management" class="wood-button large">存档管理</button></div><div id="teacher-row" class="teacher-row" hidden><div><b>教师模式</b><small>开启后冒险模式直接解锁，方便课堂演示</small></div><button id="teacher-mode" class="wood-button large" aria-pressed="${teacherMode}">${teacherMode ? '已开启' : '未开启'}</button></div><button id="close" class="text-button">返回主菜单</button>`, 'paper-panel settings-panel');
+  panel(`<span class="kicker">庭院设置</span><h2 id="settings-title">准备好出发</h2><div class="settings-controls"><button id="fullscreen" class="wood-button large">${fullscreenLabel()}</button><button id="zombie-health" class="wood-button large">僵尸血条：${showZombieHealth ? '开启' : '关闭'}</button><button id="sound" class="wood-button large">音效：${audio.muted ? '关闭' : '开启'}</button><button id="music" class="wood-button large">背景音乐：${music.enabled ? '开启' : '关闭'}</button><button id="battle-display" class="wood-button large" title="等比保留战场比例；铺满展开草坪，角色保持比例">${battleDisplayLabel()}</button><button id="pwa" class="wood-button large">安装与离线</button><button id="save-management" class="wood-button large">存档管理</button><div class="personalize-row"><label class="wood-button large">上传头像<input id="avatar-file" type="file" accept="image/*" hidden></label><label class="wood-button large">上传背景<input id="background-file" type="file" accept="image/*" hidden></label><button id="personal-clear" class="wood-button large" hidden>清除自定义</button></div><small id="personal-status" class="personal-status"></small></div><div id="teacher-row" class="teacher-row" hidden><div><b>教师模式</b><small>开启后冒险模式直接解锁，方便课堂演示</small></div><button id="teacher-mode" class="wood-button large" aria-pressed="${teacherMode}">${teacherMode ? '已开启' : '未开启'}</button></div><button id="close" class="text-button">返回主菜单</button>`, 'paper-panel settings-panel');
   let titleClicks = 0;
   $('#settings-title').onclick = () => {
     titleClicks++;
@@ -1138,6 +1146,33 @@ function settingsPanel() {
   $('#battle-display').onclick = toggleBattleDisplay;
   $('#pwa').onclick = showPwa;
   $('#save-management').onclick = saveManagementPanel;
+  const setStatus = (text: string) => { $('#personal-status').textContent = text; };
+  $('#personal-clear').hidden = !(personalization?.avatar || personalization?.background);
+  $<HTMLInputElement>('#avatar-file').onchange = async event => {
+    const file = (event.currentTarget as HTMLInputElement).files?.[0];
+    if (!file) return;
+    await saveAvatar(await fileToDataURL(file, 144, 144));
+    personalization = await loadPersonalization();
+    applyAvatar();
+    $('#personal-clear').hidden = false;
+    setStatus('头像已更新，战斗界面立即生效');
+  };
+  $<HTMLInputElement>('#background-file').onchange = async event => {
+    const file = (event.currentTarget as HTMLInputElement).files?.[0];
+    if (!file) return;
+    await saveBackground(await fileToDataURL(file, 1200, 900));
+    personalization = await loadPersonalization();
+    $('#personal-clear').hidden = false;
+    setStatus('背景已保存，重新开始关卡后生效');
+  };
+  $('#personal-clear').onclick = async () => {
+    await clearAvatar();
+    await clearBackground();
+    personalization = await loadPersonalization();
+    applyAvatar();
+    $('#personal-clear').hidden = true;
+    setStatus('已恢复默认外观');
+  };
   $('#music').onclick = () => { music.enabled = !music.enabled; $('#music').textContent = `背景音乐：${music.enabled ? '开启' : '关闭'}`; };
   $('#sound').onclick = () => { audio.muted = !audio.muted; $('#sound').textContent = `音效：${audio.muted ? '关闭' : '开启'}`; };
   $('#fullscreen').onclick = toggleFullscreen;

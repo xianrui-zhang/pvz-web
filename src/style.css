@@ -17,6 +17,9 @@
 .battle-controls{align-items:flex-start}.battle-controls #speed{min-width:6cqw;width:6cqw}.battle-controls #pause{min-width:10cqw;width:10cqw;padding:0}
 .auto-sun{display:flex;align-items:center;gap:.4cqw;height:5.75cqw;padding:0 .7cqw;color:#fff4c2;font-size:1.15cqw;font-weight:bold;text-shadow:1px 1px #28341b;background:#29391dc9;border:1px solid #748149;border-radius:.4cqw;white-space:nowrap;cursor:pointer}
 .auto-sun input{width:1.5cqw;height:1.5cqw;margin:0;accent-color:#b6d24a;cursor:pointer}
+.player-avatar{width:3.6cqw;height:3.6cqw;border-radius:50%;object-fit:cover;border:.2cqw solid #8a6a35;box-shadow:0 .2cqw .5cqw #0008}
+.personalize-row{display:flex;gap:.8cqw;flex-wrap:wrap;justify-content:center;margin-top:.6cqw}
+.personal-status{display:block;text-align:center;color:#6b4a26;margin-top:.5cqw}
 .level-grid{grid-template-columns:repeat(5,1fr)}
 
 /* Six chosen packets retain their order in the battle seed bank. */
