@@ -340,7 +340,7 @@ function eduPanel(mode: EduSettings['mode'] = eduSettings.mode) {
     <div class="edu-rules" id="edu-solo-rules"><b>玩法规则 · 单人生存</b>种植前答题：答对才能种下植物（无额外奖励），答错该植物冷却 3 秒 · 大波僵尸来袭前答题：答对植物攻击提升 20 秒，答错停火 8 秒 · 正确率越高僵尸越快，答错较多会略微减速（最多上下浮动 15%） · 击败僵尸有概率掉落金币，可在苒苒妞商店购买道具</div>
     <div class="edu-rules" id="edu-battle-rules" hidden><b>玩法规则 · 双人对战</b>玩家1（植物方）与玩家2（僵尸方）同屏分区答题，每 7 秒同题竞速 · 先答对者获得 10 秒战场优势（己方单位强化 30%）并锁定对手 3 秒 · 答对自动召唤单位：植物方 2 连击双发射手、4 连击机枪射手；僵尸方 3 连击路障僵尸、5 连击铁桶僵尸 · 答错锁定 5 秒，未答 20 秒自动换题 · 倒计时 180 秒，基地 5 血，结束时基地有血则植物方胜 · 击败的僵尸有概率掉落金币</div>
     <p id="edu-summary" class="edu-summary">正在读取学习记录…</p>
-    <div class="edu-actions"><button id="edu-start" class="wood-button large">开始教育模式</button><button id="edu-stats" class="wood-button">学习统计</button><button id="edu-bank" class="wood-button">题库管理</button><button id="edu-shop" class="wood-button">苒苒妞商店</button><button class="text-button back-menu">返回主菜单</button></div>`,
+    <div class="edu-actions"><button id="edu-start" class="wood-button large edu-start">开始游戏</button><button id="edu-stats" class="wood-button">学习统计</button><button id="edu-bank" class="wood-button">题库管理</button><button id="edu-shop" class="wood-button">苒苒妞商店</button><button class="text-button back-menu">返回主菜单</button></div>`,
     'paper-panel wide-panel edu-panel picker-panel');
   const refresh = () => {
     document.querySelectorAll<HTMLElement>('[data-edu-seg]').forEach(group => {
@@ -356,7 +356,7 @@ function eduPanel(mode: EduSettings['mode'] = eduSettings.mode) {
     $<HTMLElement>('#edu-answer-row').hidden = battleMode || eduSettings.subject !== 'english';
     $<HTMLElement>('#edu-solo-rules').hidden = battleMode;
     $<HTMLElement>('#edu-battle-rules').hidden = !battleMode;
-    $<HTMLButtonElement>('#edu-start').textContent = battleMode ? '开始双人对战' : '开始教育模式';
+    $<HTMLButtonElement>('#edu-start').textContent = battleMode ? '开始对战' : '开始游戏';
   };
   document.querySelectorAll<HTMLButtonElement>('[data-edu-seg] button').forEach(button => {
     button.onclick = () => {
