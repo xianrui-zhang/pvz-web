@@ -77,6 +77,8 @@
 .edu-quiz-head{display:flex;justify-content:space-between;align-items:center;gap:1cqw;margin-bottom:.7cqw}
 .edu-purpose{font-size:1.25cqw;font-weight:bold;color:#ffe9a8;letter-spacing:.1cqw}
 .edu-sub{font-size:1cqw;color:#cfd49b;padding:.25cqw .8cqw;border:1px solid #a98f56;border-radius:.9cqw;white-space:nowrap}
+.edu-passage{margin-bottom:.8cqw;padding:.7cqw 1cqw;max-height:22cqw;overflow-y:auto;border:.18cqw solid #a98f56;border-radius:.5cqw;background:#f7ebc4;color:#3b2a13;font-size:1.35cqw;line-height:1.6;white-space:pre-wrap;text-align:left;touch-action:pan-y}
+.edu-passage::first-line{font-weight:bold;color:#7c3f14}
 .edu-question{font-size:2.1cqw;line-height:1.45;font-weight:bold;color:#fff6cc;text-shadow:0 .2cqw #2a1a0d}
 .edu-tip{margin-top:.6cqw;padding:.5cqw .9cqw;border-radius:.4cqw;background:#2d1f0faa;color:#f3dd9a;font-size:1.2cqw}
 .edu-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(11cqw,1fr));gap:.8cqw;margin-top:1.1cqw}
@@ -131,6 +133,7 @@
   .edu-quiz-box{width:94%;padding:14px;border-width:4px;border-radius:10px}
   .edu-purpose{font-size:12px}
   .edu-sub{font-size:9px}
+  .edu-passage{font-size:12px;line-height:1.5;max-height:30vh;padding:8px 10px;margin-bottom:8px}
   .edu-question{font-size:17px}
   .edu-tip{font-size:11px;padding:6px 8px}
   .edu-options{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:10px}
@@ -166,6 +169,7 @@
   .edu-quiz-head{margin-bottom:4px}
   .edu-purpose{font-size:13px}
   .edu-sub{font-size:10px;padding:2px 7px}
+  .edu-passage{font-size:12px;line-height:1.45;max-height:36vh;padding:6px 8px;margin-bottom:6px}
   .edu-question{font-size:clamp(15px,3.2vh,21px);line-height:1.3}
   .edu-tip{margin-top:4px;padding:4px 8px;font-size:11px}
   .edu-options{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:6px;margin-top:8px}

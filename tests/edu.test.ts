@@ -114,7 +114,7 @@ test('question engine covers all subjects and grades with normal plant resources
   const textures = Object.keys(combatTextureFiles(game));
   assert.ok(clips.includes('peashooter'));
   assert.ok(textures.includes('pea'));
-  for (const subject of ['pinyin', 'english', 'math'] as const) {
+  for (const subject of ['pinyin', 'english', 'math', 'chinese'] as const) {
     for (const grade of [1, 3, 4, 6]) {
       for (let i = 0; i < 20; i++) {
         const q = questionEngine.gen(subject, grade);
@@ -124,6 +124,27 @@ test('question engine covers all subjects and grades with normal plant resources
         else assert.ok(q.options?.includes(q.answer));
       }
     }
+  }
+});
+
+test('chinese grade-4 bank covers A-type questions with valid four choices', () => {
+  const subs = new Set<string>();
+  for (let i = 0; i < 1500; i++) {
+    const q = questionEngine.gen('chinese', 4);
+    subs.add(q.sub);
+    assert.ok(q.text.length > 0);
+    assert.equal(q.input, false);
+    assert.equal(q.options?.length, 4);
+    assert.ok(q.options!.includes(q.answer));
+    assert.equal(new Set(q.options).size, 4);
+    if (q.sub === '阅读理解') assert.ok(q.passage && q.passage.length > 50);
+    else assert.equal(q.passage, undefined);
+  }
+  for (const expected of ['古诗补句', '古诗作者', '古诗出处', '古诗朝代', '多音字辨析', '选字填空', '近义词', '反义词', '成语补充', '修辞判断', '关联词搭配', '病句修改', '字词释义', '词语搭配', '日积月累', '文学常识', '看拼音写词语', '句子改写', '阅读理解']) {
+    assert.ok(subs.has(expected), `missing question type: ${expected}`);
+  }
+  for (const pair of questionEngine.genPair('chinese', 4)) {
+    assert.equal(pair.passage, undefined);
   }
 });
 

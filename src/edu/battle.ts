@@ -5,7 +5,7 @@
 
 import type { Game } from '../game/model';
 import type { PlantKind, ZombieKind } from '../game/config';
-import { questionEngine, type Question } from './questions';
+import { questionEngine, type EduSubject, type Question } from './questions';
 import { statStore } from './questions';
 
 export const BATTLE_RULES = {
@@ -23,7 +23,7 @@ export const BATTLE_RULES = {
 } as const;
 
 export interface BattleSettings {
-  subject: 'pinyin' | 'english' | 'math';
+  subject: EduSubject;
   grade: number;
   zombieSpeedMul: number;
   plantPowerMul: number;

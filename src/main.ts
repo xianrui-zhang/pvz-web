@@ -144,7 +144,7 @@ function clearEduBattle() {
   eduBattle = null; eduBattleReported = false;
   clearEduBattleHud();
 }
-const EDU_SUBJECT_NAMES: Record<EduSubject, string> = { pinyin: '拼音', english: '英语', math: '数学' };
+const EDU_SUBJECT_NAMES: Record<EduSubject, string> = { pinyin: '拼音', english: '英语', math: '数学', chinese: '语文' };
 function clearPlacementFeedback() {
   clearTimeout(feedbackTimer); $('#planting-feedback').hidden = true;
 }
@@ -322,7 +322,7 @@ function eduPanel(mode: EduSettings['mode'] = eduSettings.mode) {
   panel(`<header class="picker-header"><div><h2>教育模式</h2><small>答题种植物 · 大波强化 / 双人同屏竞速</small></div><button id="edu-close" class="wood-button">返回</button></header>
     <div class="edu-config">
       <div class="edu-row"><span class="edu-label">游戏模式</span>${seg('mode', [['solo', '单人生存'], ['battle', '双人对战']])}</div>
-      <div class="edu-row"><span class="edu-label">学习科目</span>${seg('subject', [['pinyin', '拼音'], ['english', '英语'], ['math', '数学']])}</div>
+      <div class="edu-row"><span class="edu-label">学习科目</span>${seg('subject', [['pinyin', '拼音'], ['english', '英语'], ['math', '数学'], ['chinese', '语文']])}</div>
       <div class="edu-row"><span class="edu-label">年级难度</span>${seg('grade', [['1', '一年级'], ['2', '二年级'], ['3', '三年级'], ['4', '四年级'], ['5', '五年级'], ['6', '六年级']])}</div>
       <div class="edu-row" id="edu-answer-row"><span class="edu-label">英语答题形式</span>${seg('answerMode', [['choice', '四选一'], ['input', '拼写输入']])}</div>
       <div class="edu-row"><span class="edu-label">僵尸速度</span>${seg('zombieSpeedMul', [['0.8', '慢'], ['1', '标准'], ['1.35', '快']])}</div>
@@ -382,7 +382,7 @@ function eduPanel(mode: EduSettings['mode'] = eduSettings.mode) {
 }
 
 function eduBankPanel(subject: EduSubject = 'pinyin') {
-  const subjects: EduSubject[] = ['pinyin', 'english', 'math'];
+  const subjects: EduSubject[] = ['pinyin', 'english', 'math', 'chinese'];
   const counts = questionEngine.customCount();
   const template = BANK_TEMPLATE[subject];
   panel(`<header class="picker-header"><div><h2>题库管理</h2><small>教师自定义题目 · 自动与内置题库混合出题</small></div><button id="edu-bank-back" class="wood-button">返回</button></header>
@@ -459,7 +459,7 @@ async function eduStatsPanel() {
   const gradeText = rep.grades.map(g => `${g.grade} 年级 ${g.total} 题（${g.acc}%）`).join(' · ');
   panel(`<header class="picker-header"><div><h2>学习统计</h2><small>教育模式 · 本地保存学习记录</small></div><button id="edu-stats-back" class="wood-button">返回</button></header>
     ${rep.total ? `<div class="edu-stat-cards">${stat(rep.total, '累计答题')}${stat(rep.acc + '%', '总正确率')}${stat(rep.today.total, rep.today.total ? '今日答题（' + rep.today.acc + '%）' : '今日答题')}${stat(rep.avgT + 's', '平均用时')}${stat(rep.streakDays, '连续学习天数')}</div>
-    <div class="edu-subj-grid">${(['pinyin', 'english', 'math'] as EduSubject[]).map(subject => {
+    <div class="edu-subj-grid">${(['pinyin', 'english', 'math', 'chinese'] as EduSubject[]).map(subject => {
       const v = rep.bySubject[subject];
       return `<div class="edu-subj"><div><b>${eduSubjectName(subject)}</b><span>${v.total ? v.acc + '%' : '暂无数据'}</span></div><i><em style="width:${v.total ? v.acc : 0}%"></em></i><small>答题 ${v.total} 次${v.total ? ` · 正确 ${v.right} 次 · 平均 ${v.avgT} 秒` : ''}</small></div>`;
     }).join('')}</div>

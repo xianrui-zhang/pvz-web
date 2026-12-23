@@ -45,6 +45,7 @@ function ensureRoot(container: HTMLElement): HTMLDivElement {
   el.innerHTML = `
     <div class="edu-quiz-box" role="dialog" aria-modal="true" aria-labelledby="edu-quiz-question">
       <div class="edu-quiz-head"><span class="edu-purpose"></span><span class="edu-sub"></span></div>
+      <div class="edu-passage" hidden></div>
       <div class="edu-question" id="edu-quiz-question"></div>
       <div class="edu-tip" hidden></div>
       <div class="edu-options"></div>
@@ -67,6 +68,7 @@ export function askEduQuiz(container: HTMLElement, purpose: string, question: Qu
     el.hidden = false;
     const purposeEl = el.querySelector<HTMLElement>('.edu-purpose')!;
     const subEl = el.querySelector<HTMLElement>('.edu-sub')!;
+    const passageEl = el.querySelector<HTMLElement>('.edu-passage')!;
     const questionEl = el.querySelector<HTMLElement>('.edu-question')!;
     const tipEl = el.querySelector<HTMLElement>('.edu-tip')!;
     const optionsEl = el.querySelector<HTMLElement>('.edu-options')!;
@@ -79,6 +81,8 @@ export function askEduQuiz(container: HTMLElement, purpose: string, question: Qu
     purposeEl.textContent = purpose;
     subEl.textContent = question.sub || '';
     subEl.hidden = !question.sub;
+    passageEl.hidden = !question.passage;
+    passageEl.textContent = question.passage || '';
     questionEl.textContent = question.text;
     tipEl.hidden = !question.tip;
     tipEl.textContent = question.tip ? `提示：${question.tip}` : '';
