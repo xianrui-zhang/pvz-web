@@ -5,7 +5,7 @@
 
 import { isUpgrade, type PlantKind } from '../game/config';
 import type { Game } from '../game/model';
-import type { AnswerMode, EduSubject } from './questions';
+import type { AnswerMode, EduSubject, EduVolume } from './questions';
 
 export type EduGameMode = 'solo' | 'battle';
 
@@ -13,13 +13,15 @@ export interface EduSettings {
   mode: EduGameMode;
   subject: EduSubject;
   grade: number;
+  /** 教材册别：'' 不限 / 'up' 上册 / 'down' 下册 */
+  volume: EduVolume;
   answerMode: AnswerMode;
   zombieSpeedMul: number;
   plantPowerMul: number;
 }
 
 export const DEFAULT_EDU_SETTINGS: EduSettings = {
-  mode: 'solo', subject: 'pinyin', grade: 4, answerMode: 'choice', zombieSpeedMul: 1, plantPowerMul: 1,
+  mode: 'solo', subject: 'pinyin', grade: 4, volume: '', answerMode: 'choice', zombieSpeedMul: 1, plantPowerMul: 1,
 };
 
 export const EDU_RULES = {

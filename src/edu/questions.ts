@@ -9,6 +9,7 @@ export {
 } from 'edu-bank';
 export type {
   EduSubject,
+  EduVolume,
   AnswerMode,
   Question,
   StatRecord,

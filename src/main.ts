@@ -324,6 +324,7 @@ function eduPanel(mode: EduSettings['mode'] = eduSettings.mode) {
       <div class="edu-row"><span class="edu-label">游戏模式</span>${seg('mode', [['solo', '单人生存'], ['battle', '双人对战']])}</div>
       <div class="edu-row"><span class="edu-label">学习科目</span>${seg('subject', [['pinyin', '拼音'], ['english', '英语'], ['math', '数学'], ['chinese', '语文']])}</div>
       <div class="edu-row"><span class="edu-label">年级难度</span>${seg('grade', [['1', '一年级'], ['2', '二年级'], ['3', '三年级'], ['4', '四年级'], ['5', '五年级'], ['6', '六年级']])}</div>
+      <div class="edu-row"><span class="edu-label">教材册别</span>${seg('volume', [['', '不限'], ['up', '上册'], ['down', '下册']])}</div>
       <div class="edu-row" id="edu-answer-row"><span class="edu-label">英语答题形式</span>${seg('answerMode', [['choice', '四选一'], ['input', '拼写输入']])}</div>
       <div class="edu-row"><span class="edu-label">僵尸速度</span>${seg('zombieSpeedMul', [['0.8', '慢'], ['1', '标准'], ['1.35', '快']])}</div>
       <div class="edu-row"><span class="edu-label">植物攻击力</span>${seg('plantPowerMul', [['0.8', '弱'], ['1', '标准'], ['1.3', '强']])}</div>
@@ -354,6 +355,7 @@ function eduPanel(mode: EduSettings['mode'] = eduSettings.mode) {
       const key = (button.closest<HTMLElement>('[data-edu-seg]')!.dataset.eduSeg) as keyof EduSettings;
       const raw = button.dataset.v!;
       if (key === 'grade') eduSettings.grade = Number(raw);
+      else if (key === 'volume') eduSettings.volume = raw as EduSettings['volume'];
       else if (key === 'zombieSpeedMul') eduSettings.zombieSpeedMul = Number(raw);
       else if (key === 'plantPowerMul') eduSettings.plantPowerMul = Number(raw);
       else if (key === 'subject') eduSettings.subject = raw as EduSubject;
@@ -516,6 +518,7 @@ async function eduDrillPanel(kind: 'wrong' | 'weak', kp?: string, singleText?: s
       const grade = rec?.grade || eduSettings.grade;
       questionEngine.config.subject = subject;
       questionEngine.config.grade = grade;
+      questionEngine.config.volume = '';
       return questionEngine.gen(subject, grade, target);
     });
   }
@@ -553,6 +556,7 @@ async function startEduGame() {
     eduSettings.mode = 'solo';
     questionEngine.config.subject = eduSettings.subject;
     questionEngine.config.grade = eduSettings.grade;
+    questionEngine.config.volume = eduSettings.volume;
     questionEngine.config.answerMode = eduSettings.answerMode;
     eduSession.reset(eduSettings);
     eduGameRecorded = false;
@@ -700,6 +704,7 @@ async function startEduBattle() {
     eduSettings.mode = 'battle';
     questionEngine.config.subject = eduSettings.subject;
     questionEngine.config.grade = eduSettings.grade;
+    questionEngine.config.volume = eduSettings.volume;
     questionEngine.config.answerMode = 'choice';
     eduGameRecorded = false;
     eduBattleReported = false;
@@ -1007,7 +1012,8 @@ function updateHud() {
   advice=tutorialHint(game)||(game.cannonTarget!==null?'点击目标发射 · 触屏可按住滑动瞄准':advice);
   if (eduMode && !eduBattle && game.phase === 'playing' && !isEduQuizOpen()) {
     const status = `连击×${eduSession.streak} · 正确率${eduSession.accuracy}%`;
-    advice = advice ? `${advice} · ${status}` : `教育·${eduSubjectName(eduSettings.subject)}${eduSettings.grade}年级 · ${status}`;
+    const volText = eduSettings.volume === 'up' ? '·上册' : eduSettings.volume === 'down' ? '·下册' : '';
+    advice = advice ? `${advice} · ${status}` : `教育·${eduSubjectName(eduSettings.subject)}${eduSettings.grade}年级${volText} · ${status}`;
   }
   $('#cancel-action').hidden = game.phase !== 'playing' || !(game.selected || game.digging || game.cannonTarget !== null);
   updateConveyor(); hud.update(game, advice);

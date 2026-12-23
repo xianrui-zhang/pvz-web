@@ -4,6 +4,7 @@
 declare module 'edu-bank' {
   export type EduSubject = 'pinyin' | 'english' | 'math' | 'chinese';
   export type AnswerMode = 'choice' | 'input';
+  export type EduVolume = '' | 'up' | 'down';
 
   export interface Question {
     text: string;
@@ -14,6 +15,7 @@ declare module 'edu-bank' {
     kp: string;
     input: boolean;
     passage?: string;
+    volume?: string;
   }
 
   export interface StatRecord {
@@ -50,17 +52,17 @@ declare module 'edu-bank' {
   }
 
   export class QuestionEngine {
-    config: { subject: EduSubject; grade: number; answerMode: AnswerMode; battleSpeed: boolean };
+    config: { subject: EduSubject; grade: number; volume: string; answerMode: AnswerMode; battleSpeed: boolean };
     custom: {
       pinyinChars: { h: string; p: string }[];
-      englishWords: { en: string; zh: string; grade: number }[];
-      mathQuestions: { q: string; a: string; kp?: string }[];
-      chineseQuestions: { q: string; a: string; kp?: string; options?: string[]; passage?: string }[];
+      englishWords: { en: string; zh: string; grade: number; volume?: string }[];
+      mathQuestions: { q: string; a: string; kp?: string; volume?: string }[];
+      chineseQuestions: { q: string; a: string; kp?: string; options?: string[]; passage?: string; volume?: string }[];
     };
     ready: Promise<void>;
     constructor();
-    gen(subject?: EduSubject, grade?: number, kp?: string): Question;
-    genPair(subject?: EduSubject, grade?: number): [Question, Question];
+    gen(subject?: EduSubject, grade?: number, kp?: string, volume?: string): Question;
+    genPair(subject?: EduSubject, grade?: number, volume?: string): [Question, Question];
     toChoice(q: Question): Question;
     importBank(subject: EduSubject, data: unknown): number;
     clearCustom(subject: EduSubject): void;
