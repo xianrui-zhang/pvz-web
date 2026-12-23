@@ -19,6 +19,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # edu-bank is a local link dependency (package.json: link:../edu-bank);
+      # clone it next to the checkout so CI resolves it like the dev machine.
+      - name: Checkout edu-bank
+        run: git clone --depth 1 "https://github.com/${GITHUB_REPOSITORY_OWNER}/edu-bank.git" ../edu-bank
       - uses: pnpm/action-setup@v4
         with:
           version: 11.0.9
