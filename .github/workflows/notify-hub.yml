@@ -1,0 +1,28 @@
+name: Notify Games Hub
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      # 通知中心站点重新聚合发布本游戏。
+      # 需在 Settings > Secrets and variables > Actions 配置 HUB_DISPATCH_TOKEN
+      # （具有 xianrui-zhang.github.io 仓库 Contents: write 权限的 PAT）。
+      # 未配置时静默跳过，中心站点仍会按每日定时或手动触发同步。
+      - name: Dispatch hub deployment
+        env:
+          TOKEN: ${{ secrets.HUB_DISPATCH_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "HUB_DISPATCH_TOKEN 未配置，跳过通知"
+            exit 0
+          fi
+          curl -sf -X POST \
+            -H "Authorization: Bearer $TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY_OWNER}/xianrui-zhang.github.io/dispatches" \
+            -d '{"event_type":"deploy-game"}'
